@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LogiGuard - Live Spatial Map</title>
+    
+    <!-- Leaflet Map CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+        }
+        
+        /* Left Sidebar Controls */
+        .sidebar {
+            width: 400px;
+            background: #1e293b;
+            padding: 30px;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            z-index: 1000;
+            overflow-y: auto;
+        }
+
+        h2 { margin-top: 0; color: #38bdf8; display: flex; align-items: center; gap: 10px; }
+        
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-weight: 600; margin-bottom: 8px; color: #94a3b8; font-size: 0.9rem; }
+        input {
+            width: 100%; padding: 12px; border: 1px solid #334155; background: #0f172a; color: white;
+            border-radius: 8px; box-sizing: border-box; font-size: 1rem;
+        }
+
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 25px; }
+        button {
+            padding: 12px; border: none; border-radius: 8px;
+            font-weight: 600; cursor: pointer; transition: 0.2s;
+        }
+        
+        .btn-quick { font-size: 0.8rem; color: white; }
+        .btn-red { background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #ef4444; }
+        .btn-yellow { background: rgba(245, 158, 11, 0.2); border: 1px solid #f59e0b; color: #f59e0b; }
+        .btn-green { background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #10b981; }
+
+        .btn-quick:hover { background: rgba(255,255,255,0.1); }
+
+        .btn-primary { background: #3b82f6; color: white; width: 100%; font-size: 1.1rem; margin-top: 10px; }
+        .btn-primary:hover { background: #2563eb; }
+
+        .output-box {
+            background: #0f172a; color: #38bdf8; padding: 15px; border: 1px solid #334155;
+            border-radius: 8px; font-family: monospace; white-space: pre-wrap;
+            min-height: 150px; margin-top: 20px; font-size: 0.85rem; word-break: break-all;
+        }
+
+        .status-badge {
+            margin-top: 20px; padding: 15px; border-radius: 8px; text-align: center;
+            font-weight: bold; font-size: 1.2rem; display: none;
+        }
+
+        /* Right Side Map */
+        #map {
+            flex-grow: 1;
+            height: 100%;
+            background-color: #000;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>📍 Spatial AI Engine</h2>
+        <p style="color: #64748b; font-size: 0.9rem; margin-bottom: 30px;">
+            Live targeting system simulating LogiGuard's geospatial API.
+        </p>
+
+        <label>Quick Simulation Targets:</label>
+        <div class="btn-group">
+            <button class="btn-quick btn-red" onclick="fillCoords(-23.5505, -46.6333)">🔴 Red Zone</button>
+            <button class="btn-quick btn-yellow" onclick="fillCoords(-23.5700, -46.6100)">🟡 Yellow Zone</button>
+            <button class="btn-quick btn-green" onclick="fillCoords(-23.8000, -46.8000)">🟢 Green Zone</button>
+        </div>
+
+        <div class="form-group">
+            <label>Latitude Coordinate:</label>
+            <input type="number" id="lat" value="-23.5505" step="0.0001">
+        </div>
+        <div class="form-group">
+            <label>Longitude Coordinate:</label>
+            <input type="number" id="lng" value="-46.6333" step="0.0001">
+        </div>
+
+        <button class="btn-primary" onclick="testAPI()">Scan Location</button>
+
+        <div id="status-badge" class="status-badge"></div>
+        <div class="output-box" id="output">{ awaiting coordinates... }</div>
+    </div>
+
+    <div id="map"></div>
+
+    <script>
+        // --- 1. INITIALIZE THE LEAFLET MAP ---
+        // Center the map on São Paulo, Brazil
+        const map = L.map('map').setView([-23.5505, -46.6333], 11);
+        let userMarker = null;
+
+        // Load a sleek dark-mode map tile from CartoDB
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Draw the AI's known "Red Zone" (2km radius) and "Yellow Zone" (5km radius) around the hotspot
+// ADD THIS NEW CODE:
+        // Automatically fetch and draw all AI hotspots when the map loads!
+        async function loadAIHotspots() {
+            try {
+                const response = await fetch('http://localhost:8000/api/v1/hotspots');
+                const data = await response.json();
+                
+                // Loop through all 21 hotspots and draw them!
+                data.hotspots.forEach(spot => {
+                    // Draw 1km Red Zone
+                    L.circle([spot.lat, spot.lng], { 
+                        color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.2, radius: 1000 
+                    }).addTo(map);
+                    
+                    // Draw 3km Yellow Buffer Zone
+                    L.circle([spot.lat, spot.lng], { 
+                        color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.1, radius: 3000, dashArray: '5,5', weight: 1 
+                    }).addTo(map);
+                });
+                
+                console.log(`Successfully drew ${data.hotspots.length} AI Hotspots on the map.`);
+            } catch (error) {
+                console.error("Could not load hotspots from API:", error);
+            }
+            // Loop through all 21 hotspots and draw them!
+                data.hotspots.forEach((spot, index) => {
+                    // Draw 1km Red Zone WITH a popup
+                    L.circle([spot.lat, spot.lng], { 
+                        color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.2, radius: 1000 
+                    }).addTo(map)
+                      .bindPopup(`<b>Target ID: ${index + 1}</b><br>Historical Fraud Core`); // Adds a clickable popup!
+                    
+                    // Draw 3km Yellow Buffer Zone
+                    L.circle([spot.lat, spot.lng], { 
+                        color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.1, radius: 3000, dashArray: '5,5', weight: 1 
+                    }).addTo(map);
+                });
+        }
+
+        // Run the function immediately
+        loadAIHotspots();
+
+        // --- 2. UI HELPERS ---
+        function fillCoords(lat, lng) {
+            document.getElementById('lat').value = lat;
+            document.getElementById('lng').value = lng;
+        }
+
+        // Create a custom colored marker function
+        function createCustomIcon(color) {
+            return L.divIcon({
+                className: 'custom-div-icon',
+                html: `<div style="background-color:${color}; width:20px; height:20px; border-radius:50%; border:3px solid white; box-shadow: 0 0 15px ${color};"></div>`,
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            });
+        }
+
+        // --- 3. API CALL & MAP UPDATE LOGIC ---
+        async function testAPI() {
+            const lat = parseFloat(document.getElementById('lat').value);
+            const lng = parseFloat(document.getElementById('lng').value);
+            const outputBox = document.getElementById('output');
+            const badge = document.getElementById('status-badge');
+
+            outputBox.textContent = "{ analyzing spatial data... }";
+            badge.style.display = "none";
+
+            try {
+                // Call your FastAPI Backend
+                const response = await fetch('http://localhost:8000/api/v1/calculate-risk', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ latitude: lat, longitude: lng })
+                });
+
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+                const data = await response.json();
+                
+                // Print the raw JSON data
+                outputBox.textContent = JSON.stringify(data, null, 4);
+                
+                // Remove the old marker if it exists
+                if (userMarker) {
+                    map.removeLayer(userMarker);
+                }
+
+                // Determine colors based on the AI's response
+                let markerColor = '#10b981'; // Green default
+                badge.style.display = "block";
+
+                if (data.status === "RED_ZONE") {
+                    markerColor = '#ef4444';
+                    badge.style.backgroundColor = 'rgba(239, 68, 68, 0.2)';
+                    badge.style.color = '#ef4444';
+                    badge.style.border = '1px solid #ef4444';
+                    badge.textContent = '🚨 RED ZONE DETECTED';
+                } else if (data.status === "YELLOW_ZONE") {
+                    markerColor = '#f59e0b';
+                    badge.style.backgroundColor = 'rgba(245, 158, 11, 0.2)';
+                    badge.style.color = '#f59e0b';
+                    badge.style.border = '1px solid #f59e0b';
+                    badge.textContent = '⚠️ YELLOW ZONE - MODERATE RISK';
+                } else {
+                    badge.style.backgroundColor = 'rgba(16, 185, 129, 0.2)';
+                    badge.style.color = '#10b981';
+                    badge.style.border = '1px solid #10b981';
+                    badge.textContent = '✅ GREEN ZONE - SAFE';
+                }
+
+                // Drop the new marker on the map and fly to it
+                userMarker = L.marker([lat, lng], { icon: createCustomIcon(markerColor) }).addTo(map);
+                map.flyTo([lat, lng], 13, { duration: 1.5 });
+                
+            } catch (error) {
+                outputBox.textContent = `Error: ${error.message}\n\nIs your FastAPI server running on port 8000?`;
+            }
+        }
+    </script>
+</body>
+</html>

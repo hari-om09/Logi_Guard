@@ -1,5 +1,6 @@
 # Ignore Datasets
 *.csv
+module_01/data/
 
 # Ignore AI Models
 *.pkl

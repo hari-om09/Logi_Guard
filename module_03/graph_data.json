@@ -1,0 +1,540 @@
+{
+  "directed": true,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "node_type": "user",
+      "base_score": 10,
+      "label": "USER_FRAUD_001",
+      "id": "USER_FRAUD_001"
+    },
+    {
+      "node_type": "feature",
+      "label": "IP_203.0.113.50",
+      "id": "IP_203.0.113.50"
+    },
+    {
+      "node_type": "feature",
+      "label": "CARD_HASH_FRAUDULENT",
+      "id": "CARD_HASH_FRAUDULENT"
+    },
+    {
+      "node_type": "feature",
+      "label": "ADDR_FAKE_123",
+      "id": "ADDR_FAKE_123"
+    },
+    {
+      "node_type": "user",
+      "base_score": 100.0,
+      "label": "VICTIM_STACKED",
+      "_vector": [
+        [
+          0.09765625,
+          0.09765625,
+          0.46875,
+          0.46875,
+          0.09765625,
+          0.75
+        ]
+      ],
+      "id": "VICTIM_STACKED"
+    },
+    {
+      "node_type": "feature",
+      "label": "IP_1.1.1.1",
+      "id": "IP_1.1.1.1"
+    },
+    {
+      "node_type": "feature",
+      "label": "CARD_CARD_CLEAN_AAA",
+      "id": "CARD_CARD_CLEAN_AAA"
+    },
+    {
+      "node_type": "feature",
+      "label": "ADDR_123 Fraud Lane, NY",
+      "id": "ADDR_123 Fraud Lane, NY"
+    },
+    {
+      "node_type": "feature",
+      "label": "CANVAS_unique_aaa",
+      "id": "CANVAS_unique_aaa"
+    },
+    {
+      "node_type": "feature",
+      "label": "WEBGL_unique_aaa",
+      "id": "WEBGL_unique_aaa"
+    },
+    {
+      "node_type": "feature",
+      "label": "RES_1920x1080",
+      "id": "RES_1920x1080"
+    },
+    {
+      "node_type": "feature",
+      "label": "KEYSTROKE_unique_aaa",
+      "id": "KEYSTROKE_unique_aaa"
+    },
+    {
+      "node_type": "user",
+      "base_score": 100.0,
+      "label": "VICTIM_HARDWARE",
+      "_vector": [
+        [
+          0.44921875,
+          0.15625,
+          0.46875,
+          0.46875,
+          0.109375,
+          1.0
+        ]
+      ],
+      "id": "VICTIM_HARDWARE"
+    },
+    {
+      "node_type": "feature",
+      "label": "IP_2.2.2.2",
+      "id": "IP_2.2.2.2"
+    },
+    {
+      "node_type": "feature",
+      "label": "CARD_CARD_CLEAN_BBB",
+      "id": "CARD_CARD_CLEAN_BBB"
+    },
+    {
+      "node_type": "feature",
+      "label": "ADDR_456 Clean St, CA",
+      "id": "ADDR_456 Clean St, CA"
+    },
+    {
+      "node_type": "feature",
+      "label": "CANVAS_CANVAS_X",
+      "id": "CANVAS_CANVAS_X"
+    },
+    {
+      "node_type": "feature",
+      "label": "WEBGL_WEBGL_X",
+      "id": "WEBGL_WEBGL_X"
+    },
+    {
+      "node_type": "feature",
+      "label": "KEYSTROKE_unique_bbb",
+      "id": "KEYSTROKE_unique_bbb"
+    },
+    {
+      "node_type": "user",
+      "base_score": 100.0,
+      "label": "VICTIM_BOT",
+      "_vector": [
+        [
+          0.12109375,
+          0.12109375,
+          0.3125,
+          0.3125,
+          0.625,
+          0.016666666666666666
+        ]
+      ],
+      "id": "VICTIM_BOT"
+    },
+    {
+      "node_type": "feature",
+      "label": "IP_3.3.3.3",
+      "id": "IP_3.3.3.3"
+    },
+    {
+      "node_type": "feature",
+      "label": "CARD_CARD_CLEAN_CCC",
+      "id": "CARD_CARD_CLEAN_CCC"
+    },
+    {
+      "node_type": "feature",
+      "label": "ADDR_789 Unique Way, TX",
+      "id": "ADDR_789 Unique Way, TX"
+    },
+    {
+      "node_type": "feature",
+      "label": "CANVAS_unique_ccc",
+      "id": "CANVAS_unique_ccc"
+    },
+    {
+      "node_type": "feature",
+      "label": "WEBGL_unique_ccc",
+      "id": "WEBGL_unique_ccc"
+    },
+    {
+      "node_type": "feature",
+      "label": "RES_1280x720",
+      "id": "RES_1280x720"
+    },
+    {
+      "node_type": "feature",
+      "label": "KEYSTROKE_KEY_X",
+      "id": "KEYSTROKE_KEY_X"
+    },
+    {
+      "node_type": "user",
+      "base_score": 100.0,
+      "label": "VICTIM_COINCIDENCE",
+      "_vector": [
+        [
+          0.1328125,
+          0.1328125,
+          0.625,
+          0.625,
+          0.1328125,
+          1.0
+        ]
+      ],
+      "id": "VICTIM_COINCIDENCE"
+    },
+    {
+      "node_type": "feature",
+      "label": "IP_10.0.0.1",
+      "id": "IP_10.0.0.1"
+    },
+    {
+      "node_type": "feature",
+      "label": "CARD_CARD_CLEAN_DDD",
+      "id": "CARD_CARD_CLEAN_DDD"
+    },
+    {
+      "node_type": "feature",
+      "label": "ADDR_999 Clean Blvd, WA",
+      "id": "ADDR_999 Clean Blvd, WA"
+    },
+    {
+      "node_type": "feature",
+      "label": "CANVAS_unique_ddd",
+      "id": "CANVAS_unique_ddd"
+    },
+    {
+      "node_type": "feature",
+      "label": "WEBGL_unique_ddd",
+      "id": "WEBGL_unique_ddd"
+    },
+    {
+      "node_type": "feature",
+      "label": "RES_2560x1440",
+      "id": "RES_2560x1440"
+    },
+    {
+      "node_type": "feature",
+      "label": "KEYSTROKE_unique_ddd",
+      "id": "KEYSTROKE_unique_ddd"
+    },
+    {
+      "node_type": "user",
+      "base_score": 100.0,
+      "label": "USER_998",
+      "_vector": [
+        [
+          0.328125,
+          0.828125,
+          0.46875,
+          0.46875,
+          0.68359375,
+          0.24166666666666667
+        ]
+      ],
+      "id": "USER_998"
+    },
+    {
+      "node_type": "feature",
+      "label": "IP_192.168.1.15",
+      "id": "IP_192.168.1.15"
+    },
+    {
+      "node_type": "feature",
+      "label": "CARD_HASH_112233",
+      "id": "CARD_HASH_112233"
+    },
+    {
+      "node_type": "feature",
+      "label": "ADDR_123 Safe St, NY",
+      "id": "ADDR_123 Safe St, NY"
+    },
+    {
+      "node_type": "feature",
+      "label": "CANVAS_a1b2c3d4",
+      "id": "CANVAS_a1b2c3d4"
+    },
+    {
+      "node_type": "feature",
+      "label": "WEBGL_ANGLE (Intel)",
+      "id": "WEBGL_ANGLE (Intel)"
+    },
+    {
+      "node_type": "feature",
+      "label": "KEYSTROKE_k_default",
+      "id": "KEYSTROKE_k_default"
+    },
+    {
+      "node_type": "user",
+      "base_score": 100.0,
+      "label": "USER_001",
+      "_vector": [
+        [
+          0.328125,
+          0.828125,
+          0.46875,
+          0.46875,
+          0.68359375,
+          0.24166666666666667
+        ]
+      ],
+      "id": "USER_001"
+    }
+  ],
+  "edges": [
+    {
+      "weight": 0.15,
+      "source": "USER_FRAUD_001",
+      "target": "IP_203.0.113.50"
+    },
+    {
+      "weight": 0.95,
+      "source": "USER_FRAUD_001",
+      "target": "CARD_HASH_FRAUDULENT"
+    },
+    {
+      "weight": 0.55,
+      "source": "USER_FRAUD_001",
+      "target": "ADDR_FAKE_123"
+    },
+    {
+      "weight": 0.15,
+      "source": "VICTIM_STACKED",
+      "target": "IP_1.1.1.1"
+    },
+    {
+      "weight": 0.95,
+      "source": "VICTIM_STACKED",
+      "target": "CARD_CARD_CLEAN_AAA"
+    },
+    {
+      "weight": 0.55,
+      "source": "VICTIM_STACKED",
+      "target": "ADDR_123 Fraud Lane, NY"
+    },
+    {
+      "weight": 0.9,
+      "source": "VICTIM_STACKED",
+      "target": "CANVAS_unique_aaa"
+    },
+    {
+      "weight": 0.92,
+      "source": "VICTIM_STACKED",
+      "target": "WEBGL_unique_aaa"
+    },
+    {
+      "weight": 0.5,
+      "source": "VICTIM_STACKED",
+      "target": "RES_1920x1080"
+    },
+    {
+      "weight": 0.88,
+      "source": "VICTIM_STACKED",
+      "target": "KEYSTROKE_unique_aaa"
+    },
+    {
+      "weight": 0.15,
+      "source": "VICTIM_HARDWARE",
+      "target": "IP_2.2.2.2"
+    },
+    {
+      "weight": 0.95,
+      "source": "VICTIM_HARDWARE",
+      "target": "CARD_CARD_CLEAN_BBB"
+    },
+    {
+      "weight": 0.55,
+      "source": "VICTIM_HARDWARE",
+      "target": "ADDR_456 Clean St, CA"
+    },
+    {
+      "weight": 0.9,
+      "source": "VICTIM_HARDWARE",
+      "target": "CANVAS_CANVAS_X"
+    },
+    {
+      "weight": 0.92,
+      "source": "VICTIM_HARDWARE",
+      "target": "WEBGL_WEBGL_X"
+    },
+    {
+      "weight": 0.5,
+      "source": "VICTIM_HARDWARE",
+      "target": "RES_1920x1080"
+    },
+    {
+      "weight": 0.88,
+      "source": "VICTIM_HARDWARE",
+      "target": "KEYSTROKE_unique_bbb"
+    },
+    {
+      "weight": 0.9577033425718993,
+      "edge_type": "SIMILAR_PROFILE",
+      "source": "VICTIM_HARDWARE",
+      "target": "VICTIM_STACKED"
+    },
+    {
+      "weight": 0.15,
+      "source": "VICTIM_BOT",
+      "target": "IP_3.3.3.3"
+    },
+    {
+      "weight": 0.95,
+      "source": "VICTIM_BOT",
+      "target": "CARD_CARD_CLEAN_CCC"
+    },
+    {
+      "weight": 0.55,
+      "source": "VICTIM_BOT",
+      "target": "ADDR_789 Unique Way, TX"
+    },
+    {
+      "weight": 0.9,
+      "source": "VICTIM_BOT",
+      "target": "CANVAS_unique_ccc"
+    },
+    {
+      "weight": 0.92,
+      "source": "VICTIM_BOT",
+      "target": "WEBGL_unique_ccc"
+    },
+    {
+      "weight": 0.5,
+      "source": "VICTIM_BOT",
+      "target": "RES_1280x720"
+    },
+    {
+      "weight": 0.88,
+      "source": "VICTIM_BOT",
+      "target": "KEYSTROKE_KEY_X"
+    },
+    {
+      "weight": 0.15,
+      "source": "VICTIM_COINCIDENCE",
+      "target": "IP_10.0.0.1"
+    },
+    {
+      "weight": 0.95,
+      "source": "VICTIM_COINCIDENCE",
+      "target": "CARD_CARD_CLEAN_DDD"
+    },
+    {
+      "weight": 0.55,
+      "source": "VICTIM_COINCIDENCE",
+      "target": "ADDR_999 Clean Blvd, WA"
+    },
+    {
+      "weight": 0.9,
+      "source": "VICTIM_COINCIDENCE",
+      "target": "CANVAS_unique_ddd"
+    },
+    {
+      "weight": 0.92,
+      "source": "VICTIM_COINCIDENCE",
+      "target": "WEBGL_unique_ddd"
+    },
+    {
+      "weight": 0.5,
+      "source": "VICTIM_COINCIDENCE",
+      "target": "RES_2560x1440"
+    },
+    {
+      "weight": 0.88,
+      "source": "VICTIM_COINCIDENCE",
+      "target": "KEYSTROKE_unique_ddd"
+    },
+    {
+      "weight": 0.9999946078284494,
+      "edge_type": "SIMILAR_PROFILE",
+      "source": "VICTIM_COINCIDENCE",
+      "target": "VICTIM_STACKED"
+    },
+    {
+      "weight": 0.9582279638405486,
+      "edge_type": "SIMILAR_PROFILE",
+      "source": "VICTIM_COINCIDENCE",
+      "target": "VICTIM_HARDWARE"
+    },
+    {
+      "weight": 0.15,
+      "source": "USER_998",
+      "target": "IP_192.168.1.15"
+    },
+    {
+      "weight": 0.95,
+      "source": "USER_998",
+      "target": "CARD_HASH_112233"
+    },
+    {
+      "weight": 0.55,
+      "source": "USER_998",
+      "target": "ADDR_123 Safe St, NY"
+    },
+    {
+      "weight": 0.9,
+      "source": "USER_998",
+      "target": "CANVAS_a1b2c3d4"
+    },
+    {
+      "weight": 0.92,
+      "source": "USER_998",
+      "target": "WEBGL_ANGLE (Intel)"
+    },
+    {
+      "weight": 0.5,
+      "source": "USER_998",
+      "target": "RES_1920x1080"
+    },
+    {
+      "weight": 0.88,
+      "source": "USER_998",
+      "target": "KEYSTROKE_k_default"
+    },
+    {
+      "weight": 0.15,
+      "source": "USER_001",
+      "target": "IP_192.168.1.15"
+    },
+    {
+      "weight": 0.95,
+      "source": "USER_001",
+      "target": "CARD_HASH_112233"
+    },
+    {
+      "weight": 0.55,
+      "source": "USER_001",
+      "target": "ADDR_123 Safe St, NY"
+    },
+    {
+      "weight": 0.9,
+      "source": "USER_001",
+      "target": "CANVAS_a1b2c3d4"
+    },
+    {
+      "weight": 0.92,
+      "source": "USER_001",
+      "target": "WEBGL_ANGLE (Intel)"
+    },
+    {
+      "weight": 0.5,
+      "source": "USER_001",
+      "target": "RES_1920x1080"
+    },
+    {
+      "weight": 0.88,
+      "source": "USER_001",
+      "target": "KEYSTROKE_k_default"
+    },
+    {
+      "weight": 0.9999999999999998,
+      "edge_type": "SIMILAR_PROFILE",
+      "source": "USER_001",
+      "target": "USER_998"
+    }
+  ]
+}

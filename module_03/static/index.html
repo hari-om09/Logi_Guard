@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LogiGuard Module 3: Dynamic Graph Risk Engine</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #e0e0e0;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        header {
+            grid-column: 1 / -1;
+            background: rgba(15, 20, 40, 0.9);
+            border-bottom: 2px solid #00d4ff;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        h1 {
+            font-size: 24px;
+            color: #00d4ff;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo-icon {
+            font-size: 28px;
+        }
+
+        .subtitle {
+            font-size: 12px;
+            color: #888;
+            margin-top: 2px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-rows: auto 1fr 1fr;
+            gap: 12px;
+            padding: 12px;
+            height: calc(100vh - 70px);
+            background: #0a0e27;
+        }
+
+        .panel {
+            background: rgba(20, 25, 45, 0.95);
+            border: 1px solid #00d4ff;
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            overflow: auto;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.1);
+        }
+
+        /* Left Panel: Ingestion */
+        .left-panel {
+            grid-row: 2 / 4;
+            grid-column: 1;
+        }
+
+        /* Top Middle: Trust Oracle */
+        .top-middle-panel {
+            grid-row: 2;
+            grid-column: 2;
+        }
+
+        /* Bottom Middle: Trust Override */
+        .bottom-middle-panel {
+            grid-row: 3;
+            grid-column: 2;
+        }
+
+        /* Right Panel: Live Graph */
+        .right-panel {
+            grid-row: 2 / 4;
+            grid-column: 3;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .right-panel iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: #0a0e27;
+        }
+
+        .panel h2 {
+            color: #00d4ff;
+            font-size: 16px;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid rgba(0, 212, 255, 0.3);
+            padding-bottom: 8px;
+        }
+
+        textarea, input {
+            background: rgba(40, 50, 80, 0.8);
+            border: 1px solid #00d4ff;
+            color: #e0e0e0;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            margin-bottom: 10px;
+            resize: vertical;
+        }
+
+        textarea:focus, input:focus {
+            outline: none;
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+            border-color: #00ff88;
+        }
+
+        textarea {
+            flex: 1;
+            min-height: 200px;
+        }
+
+        input[type="text"], input[type="number"] {
+            padding: 8px 10px;
+            margin-bottom: 8px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #00d4ff 0%, #00ff88 100%);
+            color: #0a0e27;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            margin-bottom: 8px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.6);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .trust-score-display {
+            background: rgba(30, 40, 70, 0.8);
+            border: 1px solid #00ff88;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 12px;
+        }
+
+        .score-label {
+            color: #888;
+            font-size: 11px;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+
+        .score-value {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .score-value.safe {
+            color: #00ff00;
+        }
+
+        .score-value.caution {
+            color: #ffff00;
+        }
+
+        .score-value.risk {
+            color: #ff0000;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff00, #ffff00, #ff0000);
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #0a0e27;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }
+
+        .status-badge.safe {
+            background: rgba(0, 255, 0, 0.2);
+            color: #00ff00;
+            border: 1px solid #00ff00;
+        }
+
+        .status-badge.caution {
+            background: rgba(255, 255, 0, 0.2);
+            color: #ffff00;
+            border: 1px solid #ffff00;
+        }
+
+        .status-badge.risk {
+            background: rgba(255, 0, 0, 0.2);
+            color: #ff0000;
+            border: 1px solid #ff0000;
+        }
+
+        .risk-factors {
+            background: rgba(20, 20, 35, 0.8);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            border-radius: 4px;
+            padding: 8px;
+            font-size: 11px;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        .risk-factor-item {
+            padding: 4px 0;
+            color: #ff6b6b;
+            border-bottom: 1px solid rgba(255, 107, 107, 0.2);
+        }
+
+        .risk-factor-item:last-child {
+            border-bottom: none;
+        }
+
+        .info-text {
+            color: #888;
+            font-size: 11px;
+            margin-bottom: 8px;
+            font-style: italic;
+        }
+
+        label {
+            display: block;
+            color: #888;
+            font-size: 11px;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+            letter-spacing: 0.5px;
+        }
+
+        .input-row {
+            margin-bottom: 8px;
+        }
+
+        .loading {
+            color: #00d4ff;
+            font-size: 12px;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 212, 255, 0.1);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 212, 255, 0.5);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 212, 255, 0.7);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div>
+            <h1><span class="logo-icon">🛡️</span> LogiGuard Module 3</h1>
+            <div class="subtitle">Dynamic Graph Risk Engine | Dual-Layer Similarity Detection</div>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Left Panel: Ingestion -->
+        <div class="panel left-panel">
+            <h2>📥 User Ingestion</h2>
+            <p class="info-text">Edit JSON payload below and add to network</p>
+            <textarea id="userJsonInput" placeholder="User JSON payload..."></textarea>
+            <button onclick="addUserToNetwork()">➕ Add to Network</button>
+            <div id="ingestionStatus" class="info-text"></div>
+        </div>
+
+        <!-- Top Middle: Trust Oracle -->
+        <div class="panel top-middle-panel">
+            <h2>🔮 Trust Oracle</h2>
+            <div class="input-row">
+                <label>Query User ID</label>
+                <input type="text" id="queryUserId" placeholder="e.g., USER_998">
+            </div>
+            <button onclick="queryTrustScore()">🔍 Query Trust</button>
+
+            <div id="trustScoreDisplay"></div>
+        </div>
+
+        <!-- Bottom Middle: Trust Override -->
+        <div class="panel bottom-middle-panel">
+            <h2>⚙️ Trust Override</h2>
+            <div class="input-row">
+                <label>User ID to Override</label>
+                <input type="text" id="overrideUserId" placeholder="e.g., USER_FRAUD_001">
+            </div>
+            <div class="input-row">
+                <label>New Base Score (0-100)</label>
+                <input type="number" id="overrideScore" min="0" max="100" value="50">
+            </div>
+            <button onclick="overrideBaseScore()">⚡ Override Score</button>
+            <div id="overrideStatus" class="info-text"></div>
+        </div>
+
+        <!-- Right Panel: Live Graph -->
+        <div class="panel right-panel">
+            <iframe id="graphFrame" src="/api/graph-html"></iframe>
+        </div>
+    </div>
+
+    <script>
+        // Initialize with dummy payload
+        const dummyPayload = {
+            "user_id": "USER_998",
+            "shipping_address": "123 Safe St, NY",
+            "credit_card": "HASH_112233",
+            "ip_address": "192.168.1.15",
+            "canvas_hash": "a1b2c3d4",
+            "webgl_renderer": "ANGLE (Intel, Direct3D11)",
+            "screen_resolution": "1920x1080",
+            "keystroke_cadence_hash": "k_88ms_120ms",
+            "checkout_speed_ms": 14500
+        };
+
+        document.getElementById("userJsonInput").value = JSON.stringify(dummyPayload, null, 2);
+
+        // Utility: Reload iframe
+        function reloadGraphFrame() {
+            const frame = document.getElementById("graphFrame");
+            frame.src = "/api/graph-html?t=" + Date.now();
+        }
+
+        // Add User to Network
+        async function addUserToNetwork() {
+            const statusEl = document.getElementById("ingestionStatus");
+            try {
+                const jsonText = document.getElementById("userJsonInput").value.trim();
+                const payload = JSON.parse(jsonText);
+
+                statusEl.textContent = "⏳ Adding user...";
+
+                const response = await fetch("/api/add-user", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusEl.textContent = `✅ ${data.message}`;
+                    statusEl.style.color = "#00ff00";
+
+                    // Reload graph after 1 second
+                    setTimeout(() => {
+                        reloadGraphFrame();
+                    }, 1000);
+                } else {
+                    statusEl.textContent = `❌ ${data.message || "Error adding user"}`;
+                    statusEl.style.color = "#ff0000";
+                }
+            } catch (err) {
+                statusEl.textContent = `❌ Invalid JSON: ${err.message}`;
+                statusEl.style.color = "#ff0000";
+            }
+        }
+
+        // Query Trust Score
+        async function queryTrustScore() {
+            const displayEl = document.getElementById("trustScoreDisplay");
+            const userId = document.getElementById("queryUserId").value.trim();
+
+            if (!userId) {
+                displayEl.innerHTML = '<p class="info-text" style="color: #ff6b6b;">⚠️ Enter a user ID</p>';
+                return;
+            }
+
+            try {
+                displayEl.innerHTML = '<p class="loading">⏳ Querying trust score...</p>';
+
+                const response = await fetch(`/api/trust-score/${userId}`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    const score = Math.round(data.dynamic_score);
+                    const baseScore = Math.round(data.base_score);
+                    let statusClass = "safe";
+                    if (data.status === "CAUTION") statusClass = "caution";
+                    else if (data.status === "RISK") statusClass = "risk";
+
+                    let html = `
+                        <div class="trust-score-display">
+                            <div class="score-label">Dynamic Trust Score</div>
+                            <div class="score-value ${statusClass}">${score}/100</div>
+                            <span class="status-badge ${statusClass}">${data.status}</span>
+                            <div class="score-label" style="margin-top: 8px;">Base Score: ${baseScore}/100</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${score}%;">
+                                    ${score}%
+                                </div>
+                            </div>
+                    `;
+
+                    if (data.risk_factors && data.risk_factors.length > 0) {
+                        html += `<div class="score-label">Risk Factors:</div>
+                                 <div class="risk-factors">`;
+                        data.risk_factors.forEach(factor => {
+                            html += `<div class="risk-factor-item">• ${factor}</div>`;
+                        });
+                        html += `</div>`;
+                    } else {
+                        html += `<div class="info-text">✓ No risk factors detected</div>`;
+                    }
+
+                    html += `</div>`;
+                    displayEl.innerHTML = html;
+                } else {
+                    displayEl.innerHTML = `<p class="info-text" style="color: #ff6b6b;">❌ ${data.detail || "User not found"}</p>`;
+                }
+            } catch (err) {
+                displayEl.innerHTML = `<p class="info-text" style="color: #ff6b6b;">❌ Error: ${err.message}</p>`;
+            }
+        }
+
+        // Override Base Score
+        async function overrideBaseScore() {
+            const statusEl = document.getElementById("overrideStatus");
+            const userId = document.getElementById("overrideUserId").value.trim();
+            const newScore = parseFloat(document.getElementById("overrideScore").value);
+
+            if (!userId) {
+                statusEl.textContent = "⚠️ Enter a user ID";
+                statusEl.style.color = "#ff6b6b";
+                return;
+            }
+
+            try {
+                statusEl.textContent = "⏳ Updating score...";
+                statusEl.style.color = "#00d4ff";
+
+                const response = await fetch("/api/update-base-score", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        user_id: userId,
+                        new_base_score: newScore
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusEl.textContent = `✅ Score updated to ${newScore}/100`;
+                    statusEl.style.color = "#00ff00";
+
+                    // Reload graph after 1 second
+                    setTimeout(() => {
+                        reloadGraphFrame();
+                    }, 1000);
+                } else {
+                    statusEl.textContent = `❌ ${data.detail || "Error updating score"}`;
+                    statusEl.style.color = "#ff0000";
+                }
+            } catch (err) {
+                statusEl.textContent = `❌ Error: ${err.message}`;
+                statusEl.style.color = "#ff0000";
+            }
+        }
+
+        // Allow Enter key in inputs
+        document.getElementById("queryUserId").addEventListener("keypress", (e) => {
+            if (e.key === "Enter") queryTrustScore();
+        });
+
+        document.getElementById("overrideUserId").addEventListener("keypress", (e) => {
+            if (e.key === "Enter") overrideBaseScore();
+        });
+    </script>
+</body>
+</html>

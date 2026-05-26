@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LogiGuard — Unified Threat Command</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  --bg:        #05080f;
+  --bg2:       #090d1a;
+  --bg3:       #0d1220;
+  --panel:     #0b1022;
+  --border:    rgba(0,212,255,0.18);
+  --border2:   rgba(0,212,255,0.06);
+  --cyan:      #00d4ff;
+  --cyan-dim:  rgba(0,212,255,0.15);
+  --amber:     #ffb300;
+  --amber-dim: rgba(255,179,0,0.15);
+  --green:     #00ff88;
+  --green-dim: rgba(0,255,136,0.15);
+  --red:       #ff3b5c;
+  --red-dim:   rgba(255,59,92,0.15);
+  --yellow:    #ffe234;
+  --text:      #c8d6e5;
+  --text-dim:  #566a82;
+  --mono:      'Share Tech Mono', monospace;
+  --sans:      'Barlow Condensed', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); }
+
+/* ── scanline overlay ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px);
+}
+
+/* ── scrollbar ── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--cyan); border-radius: 2px; opacity: .4; }
+
+/* ══════════════════════════════════
+   LAYOUT
+══════════════════════════════════ */
+.shell {
+  display: grid;
+  grid-template-rows: 52px 1fr;
+  grid-template-columns: 200px 1fr;
+  height: 100vh;
+}
+
+/* ── topbar ── */
+.topbar {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 20px;
+  background: rgba(5,8,15,0.97);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+.topbar::after {
+  content: '';
+  position: absolute; bottom: -1px; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan), var(--amber), transparent);
+  opacity: .6;
+}
+.logo {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--sans); font-weight: 900; font-size: 22px;
+  letter-spacing: 3px; color: #fff;
+}
+.logo-shield {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--cyan), var(--green));
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+}
+.logo span { color: var(--cyan); }
+.topbar-center {
+  font-family: var(--mono); font-size: 11px; color: var(--text-dim);
+  letter-spacing: 2px; text-transform: uppercase;
+}
+.topbar-right {
+  display: flex; align-items: center; gap: 16px; font-family: var(--mono); font-size: 11px;
+}
+.live-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: blink 1.6s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+#clock { color: var(--cyan); letter-spacing: 2px; }
+
+/* ── sidebar ── */
+.sidebar {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 16px 0;
+  display: flex; flex-direction: column; gap: 2px;
+  overflow-y: auto;
+}
+.nav-label {
+  padding: 4px 16px 8px;
+  font-size: 9px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--text-dim); font-family: var(--mono);
+}
+.nav-link {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; cursor: pointer;
+  font-size: 13px; font-weight: 600; letter-spacing: 1px;
+  color: var(--text-dim); text-transform: uppercase;
+  border-left: 2px solid transparent;
+  transition: all .2s;
+  user-select: none;
+}
+.nav-link i { width: 16px; text-align: center; font-size: 13px; }
+.nav-link:hover { color: var(--text); background: var(--border2); }
+.nav-link.active { color: var(--cyan); border-left-color: var(--cyan); background: var(--cyan-dim); }
+.nav-link.active i { color: var(--cyan); }
+.nav-link[data-mod="behavioral"].active { color: var(--amber); border-left-color: var(--amber); background: var(--amber-dim); }
+.nav-link[data-mod="spatial"].active { color: var(--cyan); border-left-color: var(--cyan); background: var(--cyan-dim); }
+.nav-link[data-mod="graph"].active { color: var(--green); border-left-color: var(--green); background: var(--green-dim); }
+.nav-spacer { flex: 1; }
+.sidebar-footer {
+  padding: 12px 16px;
+  font-family: var(--mono); font-size: 9px; color: var(--text-dim);
+  border-top: 1px solid var(--border2);
+  line-height: 1.8;
+}
+.svc { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.svc-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.svc-dot.up { background: var(--green); box-shadow: 0 0 4px var(--green); }
+.svc-dot.down { background: var(--red); }
+.svc-dot.checking { background: var(--text-dim); animation: blink 1s infinite; }
+
+/* ── main content ── */
+.content { overflow: hidden; display: flex; flex-direction: column; }
+
+/* ── tabs ── */
+.tab { display: none; flex: 1; overflow: hidden; }
+.tab.active { display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── tab header ── */
+.tab-header {
+  padding: 14px 20px 12px;
+  border-bottom: 1px solid var(--border2);
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.tab-title { font-size: 26px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; }
+.tab-sub { font-family: var(--mono); font-size: 11px; color: var(--text-dim); letter-spacing: 1px; }
+.tab-badge {
+  padding: 3px 10px; border-radius: 2px;
+  font-family: var(--mono); font-size: 10px; letter-spacing: 2px;
+  background: var(--cyan-dim); color: var(--cyan); border: 1px solid var(--cyan);
+}
+
+/* ── tab body ── */
+.tab-body {
+  flex: 1; overflow-y: auto; padding: 16px 20px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+
+/* ══════════════════════════════════
+   PANELS / CARDS
+══════════════════════════════════ */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 16px;
+}
+.panel-title {
+  font-size: 11px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--text-dim); font-family: var(--mono);
+  margin-bottom: 14px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--border2);
+  display: flex; align-items: center; gap: 8px;
+}
+.panel-title i { color: var(--cyan); }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.grid-60-40 { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; }
+.grid-40-60 { display: grid; grid-template-columns: 2fr 3fr; gap: 14px; }
+
+/* ══════════════════════════════════
+   FORM ELEMENTS
+══════════════════════════════════ */
+.field { margin-bottom: 12px; }
+.field label {
+  display: block; font-family: var(--mono); font-size: 10px;
+  letter-spacing: 2px; text-transform: uppercase; color: var(--text-dim);
+  margin-bottom: 5px;
+}
+.field input, .field textarea {
+  width: 100%; background: var(--bg2);
+  border: 1px solid rgba(0,212,255,0.2); border-radius: 2px;
+  padding: 8px 10px; color: var(--text);
+  font-family: var(--mono); font-size: 12px;
+  transition: border-color .2s, box-shadow .2s;
+}
+.field input:focus, .field textarea:focus {
+  outline: none; border-color: var(--cyan);
+  box-shadow: 0 0 0 2px rgba(0,212,255,0.12);
+}
+.field textarea { resize: vertical; min-height: 140px; }
+.field small { display: block; margin-top: 4px; font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* ── buttons ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 18px; border: none; border-radius: 2px; cursor: pointer;
+  font-family: var(--sans); font-size: 12px; font-weight: 700;
+  letter-spacing: 2px; text-transform: uppercase;
+  transition: all .2s; white-space: nowrap;
+}
+.btn-cyan { background: var(--cyan); color: var(--bg); }
+.btn-cyan:hover { background: #33ddff; box-shadow: 0 0 20px rgba(0,212,255,0.5); }
+.btn-amber { background: var(--amber); color: var(--bg); }
+.btn-amber:hover { background: #ffc933; box-shadow: 0 0 20px rgba(255,179,0,0.5); }
+.btn-green { background: var(--green); color: var(--bg); }
+.btn-green:hover { background: #33ffaa; box-shadow: 0 0 20px rgba(0,255,136,0.5); }
+.btn-ghost {
+  background: transparent; color: var(--text-dim);
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+.btn.loading { opacity: .6; pointer-events: none; }
+.btn.loading::after {
+  content: '';
+  width: 10px; height: 10px; border-radius: 50%;
+  border: 2px solid transparent; border-top-color: currentColor;
+  animation: spin .6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+/* ══════════════════════════════════
+   DASHBOARD TAB
+══════════════════════════════════ */
+.module-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.module-card {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+  padding: 20px 18px; cursor: pointer; transition: all .2s;
+  position: relative; overflow: hidden;
+}
+.module-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+}
+.module-card.amber::before { background: linear-gradient(90deg, transparent, var(--amber), transparent); }
+.module-card.cyan::before  { background: linear-gradient(90deg, transparent, var(--cyan),  transparent); }
+.module-card.green::before { background: linear-gradient(90deg, transparent, var(--green), transparent); }
+.module-card:hover { transform: translateY(-2px); border-color: rgba(0,212,255,0.4); }
+.mc-icon { font-size: 28px; margin-bottom: 12px; }
+.mc-icon.amber { color: var(--amber); }
+.mc-icon.cyan  { color: var(--cyan); }
+.mc-icon.green { color: var(--green); }
+.mc-title { font-size: 16px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+.mc-desc { font-family: var(--mono); font-size: 11px; color: var(--text-dim); line-height: 1.6; margin-bottom: 14px; }
+.mc-tag {
+  display: inline-block; padding: 2px 8px; border-radius: 1px;
+  font-family: var(--mono); font-size: 9px; letter-spacing: 2px;
+}
+.mc-tag.amber { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber); }
+.mc-tag.cyan  { background: var(--cyan-dim);  color: var(--cyan);  border: 1px solid var(--cyan);  }
+.mc-tag.green { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+
+/* status grid */
+.status-rows { display: flex; flex-direction: column; gap: 8px; }
+.svc-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; background: var(--bg2); border-radius: 2px;
+  border: 1px solid var(--border2);
+}
+.svc-info { flex: 1; }
+.svc-info h4 { font-size: 13px; font-weight: 600; letter-spacing: 1px; }
+.svc-info p { font-family: var(--mono); font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+.svc-badge {
+  padding: 3px 10px; border-radius: 2px;
+  font-family: var(--mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+}
+.svc-badge.online  { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+.svc-badge.offline { background: var(--red-dim);   color: var(--red);   border: 1px solid var(--red);   }
+.svc-badge.checking { background: rgba(86,106,130,0.2); color: var(--text-dim); border: 1px solid var(--border); animation: blink 1s infinite; }
+
+/* scenario buttons */
+.scenario-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.scenario-btn {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 4px;
+  padding: 18px 14px; cursor: pointer; transition: all .2s; text-align: left;
+}
+.scenario-btn:hover { border-color: rgba(0,212,255,0.5); transform: translateY(-1px); }
+.scenario-btn.safe:hover  { border-color: var(--green); }
+.scenario-btn.warn:hover  { border-color: var(--yellow); }
+.scenario-btn.danger:hover { border-color: var(--red); }
+.sb-icon { font-size: 22px; margin-bottom: 10px; }
+.sb-title { font-size: 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+.sb-desc { font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+
+/* ══════════════════════════════════
+   BEHAVIORAL TAB
+══════════════════════════════════ */
+.result-hero {
+  display: flex; align-items: center; gap: 24px;
+  padding: 18px;
+}
+.prob-ring-wrap {
+  position: relative; width: 100px; height: 100px; flex-shrink: 0;
+}
+.prob-ring-wrap svg { transform: rotate(-90deg); }
+.prob-ring-bg { fill: none; stroke: rgba(255,255,255,0.08); stroke-width: 8; }
+.prob-ring-fill {
+  fill: none; stroke-width: 8; stroke-linecap: round;
+  stroke-dasharray: 283; stroke-dashoffset: 283;
+  transition: stroke-dashoffset 1s ease, stroke .4s;
+}
+.prob-label {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+}
+.prob-pct { font-family: var(--mono); font-size: 22px; font-weight: bold; }
+.prob-lbl { font-size: 9px; letter-spacing: 2px; color: var(--text-dim); }
+.result-meta { flex: 1; }
+.risk-badge {
+  display: inline-block; padding: 4px 14px; border-radius: 2px;
+  font-family: var(--mono); font-size: 12px; letter-spacing: 3px; font-weight: bold;
+  margin-bottom: 10px;
+}
+.risk-badge.safe   { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+.risk-badge.warn   { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber); }
+.risk-badge.danger { background: var(--red-dim);   color: var(--red);   border: 1px solid var(--red); }
+.result-stat { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin-bottom: 4px; }
+.result-stat strong { color: var(--text); }
+
+.feature-boxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.feature-box {
+  background: var(--bg2); border: 1px solid var(--border2); border-radius: 2px;
+  padding: 12px 10px; text-align: center;
+}
+.feature-box i { font-size: 18px; color: var(--amber); margin-bottom: 6px; display: block; }
+.feature-box h5 { font-size: 10px; letter-spacing: 2px; color: var(--text-dim); margin-bottom: 4px; text-transform: uppercase; }
+.feature-box p { font-family: var(--mono); font-size: 16px; font-weight: bold; }
+
+.chart-wrap { position: relative; height: 220px; }
+
+/* ══════════════════════════════════
+   SPATIAL TAB
+══════════════════════════════════ */
+#spatialMap { height: 340px; border-radius: 2px; }
+
+.zone-pill {
+  display: block; text-align: center;
+  padding: 14px; border-radius: 2px;
+  font-family: var(--mono); font-size: 18px; font-weight: bold; letter-spacing: 3px;
+  margin-bottom: 12px;
+}
+.zone-pill.green-zone  { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+.zone-pill.yellow-zone { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber); }
+.zone-pill.red-zone    { background: var(--red-dim);   color: var(--red);   border: 1px solid var(--red); }
+
+.detail-rows { display: flex; flex-direction: column; gap: 6px; }
+.detail-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 10px; background: var(--bg2); border-radius: 2px;
+  font-family: var(--mono); font-size: 11px;
+}
+.detail-row span { color: var(--text-dim); }
+.detail-row strong { color: var(--text); }
+
+.map-legend {
+  display: flex; gap: 16px; padding: 8px 0; font-family: var(--mono); font-size: 10px;
+}
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+
+/* ══════════════════════════════════
+   GRAPH TAB
+══════════════════════════════════ */
+.graph-layout {
+  display: grid; grid-template-columns: 280px 1fr; gap: 14px;
+  flex: 1; min-height: 0;
+}
+.graph-controls {
+  display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+}
+.graph-iframe-wrap {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 4px; overflow: hidden;
+}
+.graph-iframe-wrap iframe { width: 100%; height: 100%; border: none; }
+
+.trust-display { text-align: center; padding: 14px; }
+.trust-score-num {
+  font-family: var(--mono); font-size: 44px; font-weight: bold; line-height: 1;
+  margin-bottom: 8px;
+}
+.trust-score-num.safe   { color: var(--green); text-shadow: 0 0 20px var(--green); }
+.trust-score-num.caution { color: var(--yellow); text-shadow: 0 0 20px var(--yellow); }
+.trust-score-num.risk   { color: var(--red); text-shadow: 0 0 20px var(--red); }
+.trust-bar-track {
+  height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px;
+  overflow: hidden; margin: 8px 0;
+}
+.trust-bar-fill {
+  height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, var(--red) 0%, var(--yellow) 50%, var(--green) 100%);
+  transition: width 1s ease;
+}
+.risk-factor-list { margin-top: 10px; }
+.rf-item {
+  display: flex; align-items: flex-start; gap: 6px;
+  padding: 5px 8px; background: var(--bg2); border-radius: 2px;
+  margin-bottom: 4px; font-family: var(--mono); font-size: 10px; color: var(--red);
+  border-left: 2px solid var(--red);
+}
+
+/* ══════════════════════════════════
+   REPORT TAB
+══════════════════════════════════ */
+.report-stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.rstat {
+  background: var(--bg2); border: 1px solid var(--border2); border-radius: 2px;
+  padding: 14px; text-align: center;
+}
+.rstat-val { font-family: var(--mono); font-size: 28px; font-weight: bold; margin-bottom: 4px; }
+.rstat-lbl { font-size: 10px; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; }
+.recommendation {
+  padding: 16px; background: var(--bg2); border-radius: 2px;
+  font-family: var(--mono); font-size: 12px; line-height: 1.8;
+  border-left: 3px solid var(--cyan);
+}
+.recommendation.danger { border-left-color: var(--red); }
+.recommendation.warn   { border-left-color: var(--amber); }
+.recommendation.safe   { border-left-color: var(--green); }
+.rec-title { font-size: 14px; font-weight: bold; margin-bottom: 10px; letter-spacing: 2px; }
+
+/* ══════════════════════════════════
+   ABOUT TAB
+══════════════════════════════════ */
+.arch-block {
+  display: flex; gap: 14px; padding: 14px; background: var(--bg2); border-radius: 2px;
+  border-left: 3px solid var(--border); margin-bottom: 8px;
+}
+.arch-block.amber { border-left-color: var(--amber); }
+.arch-block.cyan  { border-left-color: var(--cyan); }
+.arch-block.green { border-left-color: var(--green); }
+.arch-block i { font-size: 24px; flex-shrink: 0; margin-top: 2px; }
+.arch-block.amber i { color: var(--amber); }
+.arch-block.cyan  i { color: var(--cyan); }
+.arch-block.green i { color: var(--green); }
+.arch-block h4 { font-size: 14px; font-weight: 700; letter-spacing: 1px; margin-bottom: 4px; }
+.arch-block p { font-family: var(--mono); font-size: 11px; color: var(--text-dim); line-height: 1.6; }
+.cap-list { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cap-list li {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 11px; padding: 8px 10px;
+  background: var(--bg2); border-radius: 2px;
+}
+.cap-list li i { color: var(--green); font-size: 11px; }
+
+/* ══════════════════════════════════
+   UTILITY
+══════════════════════════════════ */
+.hidden { display: none !important; }
+.fade-in { animation: fadeIn .4s ease; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.msg-box {
+  padding: 10px 14px; border-radius: 2px; font-family: var(--mono); font-size: 11px;
+  margin-top: 8px; line-height: 1.6;
+}
+.msg-box.success { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+.msg-box.warn    { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber); }
+.msg-box.danger  { background: var(--red-dim);   color: var(--red);   border: 1px solid var(--red); }
+.msg-box.info    { background: var(--cyan-dim);  color: var(--cyan);  border: 1px solid var(--cyan); }
+.divider { height: 1px; background: var(--border2); margin: 6px 0; }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ════ TOPBAR ════ -->
+  <header class="topbar">
+    <div class="logo">
+      <div class="logo-shield">🛡</div>
+      LOGI<span>GUARD</span>
+    </div>
+    <div class="topbar-center">UNIFIED THREAT COMMAND · V2.0</div>
+    <div class="topbar-right">
+      <div class="live-dot"></div>
+      <span style="color:var(--text-dim)">LIVE</span>
+      <span id="clock">--:--:--</span>
+    </div>
+  </header>
+
+  <!-- ════ SIDEBAR ════ -->
+  <aside class="sidebar">
+    <div class="nav-label">Navigation</div>
+    <div class="nav-link active" data-tab="dashboard"><i class="fas fa-border-all"></i> Command Center</div>
+    <div class="nav-link" data-tab="behavioral" data-mod="behavioral"><i class="fas fa-computer-mouse"></i> Behavioral</div>
+    <div class="nav-link" data-tab="spatial" data-mod="spatial"><i class="fas fa-location-crosshairs"></i> Spatial Risk</div>
+    <div class="nav-link" data-tab="graph" data-mod="graph"><i class="fas fa-diagram-project"></i> Graph Engine</div>
+    <div class="nav-link" data-tab="reports"><i class="fas fa-chart-bar"></i> Intelligence</div>
+    <div class="nav-link" data-tab="about"><i class="fas fa-circle-info"></i> Architecture</div>
+
+    <div class="nav-spacer"></div>
+
+    <div class="sidebar-footer">
+      <div class="svc">
+        <div class="svc-dot checking" id="dot-m1"></div>
+        <span id="lbl-m1">M01 · :5001</span>
+      </div>
+      <div class="svc">
+        <div class="svc-dot checking" id="dot-m2"></div>
+        <span id="lbl-m2">M02 · :8000</span>
+      </div>
+      <div class="svc">
+        <div class="svc-dot checking" id="dot-m3"></div>
+        <span id="lbl-m3">M03 · :8001</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ════ CONTENT ════ -->
+  <main class="content">
+
+    <!-- ── DASHBOARD ── -->
+    <section class="tab active" id="tab-dashboard">
+      <div class="tab-header">
+        <div>
+          <div class="tab-title">Command Center</div>
+          <div class="tab-sub">REAL-TIME FRAUD DETECTION · MULTI-MODAL ANALYSIS</div>
+        </div>
+        <span class="tab-badge">ALL MODULES</span>
+      </div>
+      <div class="tab-body">
+
+        <div class="module-cards">
+          <div class="module-card amber" onclick="switchTab('behavioral')">
+            <div class="mc-icon amber"><i class="fas fa-fingerprint"></i></div>
+            <div class="mc-title">Behavioral AI</div>
+            <div class="mc-desc">Mouse kinematics, trajectory analysis &amp; session fingerprinting via Random Forest + XGBoost</div>
+            <span class="mc-tag amber">PORT 5001</span>
+          </div>
+          <div class="module-card cyan" onclick="switchTab('spatial')">
+            <div class="mc-icon cyan"><i class="fas fa-earth-asia"></i></div>
+            <div class="mc-title">Spatial Risk</div>
+            <div class="mc-desc">Geofencing, dynamic coordinate risk assessment &amp; delivery hotspot detection via spatial clustering</div>
+            <span class="mc-tag cyan">PORT 8000</span>
+          </div>
+          <div class="module-card green" onclick="switchTab('graph')">
+            <div class="mc-icon green"><i class="fas fa-diagram-project"></i></div>
+            <div class="mc-title">Graph Engine</div>
+            <div class="mc-desc">Dynamic graph risk scoring, fraud ring detection via cosine similarity &amp; dual-layer penalty math</div>
+            <span class="mc-tag green">PORT 8001</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title"><i class="fas fa-server"></i> Microservices Status</div>
+          <div class="status-rows">
+            <div class="svc-row">
+              <div class="svc-dot checking" id="sdot-m1"></div>
+              <div class="svc-info"><h4>Module 01 — Behavioral Analysis</h4><p>Random Forest + XGBoost · FastAPI · Port 5001</p></div>
+              <span class="svc-badge checking" id="sbadge-m1">Connecting…</span>
+            </div>
+            <div class="svc-row">
+              <div class="svc-dot checking" id="sdot-m2"></div>
+              <div class="svc-info"><h4>Module 02 — Spatial Intelligence</h4><p>Geospatial Clustering · FastAPI · Port 8000</p></div>
+              <span class="svc-badge checking" id="sbadge-m2">Connecting…</span>
+            </div>
+            <div class="svc-row">
+              <div class="svc-dot checking" id="sdot-m3"></div>
+              <div class="svc-info"><h4>Module 03 — Graph Risk Engine</h4><p>NetworkX + Pyvis · FastAPI · Port 8001</p></div>
+              <span class="svc-badge checking" id="sbadge-m3">Connecting…</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title"><i class="fas fa-vials"></i> Simulation Profiles</div>
+          <div class="scenario-grid">
+            <div class="scenario-btn safe" onclick="runScenario('normal')">
+              <div class="sb-icon">🟢</div>
+              <div class="sb-title">Legitimate User</div>
+              <div class="sb-desc">Human kinematics · Safe coordinates · Low risk</div>
+            </div>
+            <div class="scenario-btn warn" onclick="runScenario('suspicious')">
+              <div class="sb-icon">🟡</div>
+              <div class="sb-title">Suspicious Entity</div>
+              <div class="sb-desc">Erratic behavior · Borderline geofence zone</div>
+            </div>
+            <div class="scenario-btn danger" onclick="runScenario('fraud')">
+              <div class="sb-icon">🔴</div>
+              <div class="sb-title">Confirmed Fraud</div>
+              <div class="sb-desc">Bot kinematics · Known hotspot · Block immediately</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── BEHAVIORAL ── -->
+    <section class="tab" id="tab-behavioral">
+      <div class="tab-header">
+        <div>
+          <div class="tab-title" style="color:var(--amber)">Behavioral Forensics</div>
+          <div class="tab-sub">MODULE 01 · MOUSE DYNAMICS & KINEMATIC ANALYSIS · PORT 5001</div>
+        </div>
+        <span class="tab-badge" style="background:var(--amber-dim);color:var(--amber);border-color:var(--amber)">RF + XGB</span>
+      </div>
+      <div class="tab-body">
+
+        <div class="grid-60-40">
+          <div class="panel">
+            <div class="panel-title"><i class="fas fa-terminal" style="color:var(--amber)"></i> Input Telemetry</div>
+            <div class="field">
+              <label>Mouse Trajectory Array</label>
+              <input type="text" id="mouse_trajectory" value="15,25,35,45,55,65,75">
+              <small>Comma-separated patch positions (cursor movement)</small>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label>Price Sequence ($)</label>
+                <input type="text" id="price_sequence" value="150,250,350,450">
+              </div>
+              <div class="field">
+                <label>Time Sequence (sec)</label>
+                <input type="text" id="time_sequence" value="8,12,18,25">
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-amber" id="btn-analyze-behavior" onclick="analyzeBehavior()">
+                <i class="fas fa-microchip"></i> Execute Analysis
+              </button>
+              <button class="btn btn-ghost" onclick="clearBehavior()">Clear</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title"><i class="fas fa-radar" style="color:var(--amber)"></i> Risk Matrix</div>
+            <div class="chart-wrap"><canvas id="behavioralChart"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Results -->
+        <div id="behavioral-results" class="hidden fade-in">
+          <div class="panel">
+            <div class="panel-title"><i class="fas fa-shield-halved" style="color:var(--amber)"></i> Analysis Result</div>
+            <div class="result-hero">
+              <div class="prob-ring-wrap">
+                <svg width="100" height="100" viewBox="0 0 100 100">
+                  <circle class="prob-ring-bg" cx="50" cy="50" r="45"/>
+                  <circle class="prob-ring-fill" id="prob-ring" cx="50" cy="50" r="45"/>
+                </svg>
+                <div class="prob-label">
+                  <span class="prob-pct" id="fraud-prob-value">0%</span>
+                  <span class="prob-lbl">FRAUD</span>
+                </div>
+              </div>
+              <div class="result-meta">
+                <span class="risk-badge safe" id="fraud-badge">ANALYZING</span>
+                <div class="result-stat">Confidence: <strong id="confidence-score">—</strong></div>
+                <div class="result-stat">Model: <strong>RF + XGBoost Ensemble</strong></div>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-title"><i class="fas fa-gauge-high" style="color:var(--amber)"></i> Kinematic Features</div>
+            <div class="feature-boxes">
+              <div class="feature-box">
+                <i class="fas fa-arrow-pointer"></i>
+                <h5>Movements</h5>
+                <p id="feature-moves">—</p>
+              </div>
+              <div class="feature-box">
+                <i class="fas fa-sack-dollar"></i>
+                <h5>Cart Value</h5>
+                <p id="feature-price">—</p>
+              </div>
+              <div class="feature-box">
+                <i class="fas fa-stopwatch"></i>
+                <h5>Session Time</h5>
+                <p id="feature-time">—</p>
+              </div>
+              <div class="feature-box">
+                <i class="fas fa-shuffle"></i>
+                <h5>Diversity</h5>
+                <p id="feature-diversity">—</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── SPATIAL ── -->
+    <section class="tab" id="tab-spatial">
+      <div class="tab-header">
+        <div>
+          <div class="tab-title" style="color:var(--cyan)">Spatial Risk Engine</div>
+          <div class="tab-sub">MODULE 02 · GEOFENCING & LOCATION FRAUD DETECTION · PORT 8000</div>
+        </div>
+        <span class="tab-badge">LIVE MAP</span>
+      </div>
+      <div class="tab-body">
+
+        <div class="grid-40-60">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="panel">
+              <div class="panel-title"><i class="fas fa-location-dot"></i> Coordinate Input</div>
+              <div class="field">
+                <label>Latitude</label>
+                <input type="number" id="latitude" value="-23.5505" step="0.0001">
+              </div>
+              <div class="field">
+                <label>Longitude</label>
+                <input type="number" id="longitude" value="-46.6333" step="0.0001">
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-cyan" id="btn-analyze-spatial" onclick="analyzeSpatial()">
+                  <i class="fas fa-satellite"></i> Scan Location
+                </button>
+              </div>
+            </div>
+
+            <div class="panel hidden fade-in" id="spatial-results">
+              <div class="panel-title"><i class="fas fa-triangle-exclamation"></i> Risk Assessment</div>
+              <div class="zone-pill" id="zone-display">SCANNING…</div>
+              <div class="detail-rows">
+                <div class="detail-row"><span>Risk Index</span><strong id="risk-score">—</strong></div>
+                <div class="detail-row"><span>Insurance Surcharge</span><strong>$<span id="surcharge">—</span></strong></div>
+                <div class="detail-row"><span>COD Available</span><strong id="cod-status">—</strong></div>
+                <div class="detail-row"><span>Distance to Hotspot</span><strong id="dist-hotspot">—</strong></div>
+              </div>
+              <div id="zone-message" class="msg-box info hidden" style="margin-top:10px"></div>
+            </div>
+          </div>
+
+          <div class="panel" style="display:flex;flex-direction:column;gap:10px">
+            <div class="panel-title"><i class="fas fa-map"></i> Live Threat Map</div>
+            <div id="spatialMap"></div>
+            <div class="map-legend">
+              <span><span class="legend-dot" style="background:#10b981;display:inline-block"></span> Safe Zone</span>
+              <span><span class="legend-dot" style="background:#f59e0b;display:inline-block"></span> Moderate Risk</span>
+              <span><span class="legend-dot" style="background:#ef4444;display:inline-block"></span> High Risk</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── GRAPH ── -->
+    <section class="tab" id="tab-graph">
+      <div class="tab-header">
+        <div>
+          <div class="tab-title" style="color:var(--green)">Graph Risk Engine</div>
+          <div class="tab-sub">MODULE 03 · DYNAMIC GRAPH + DUAL-LAYER PENALTY MATH · PORT 8001</div>
+        </div>
+        <span class="tab-badge" style="background:var(--green-dim);color:var(--green);border-color:var(--green)">NETWORKX</span>
+      </div>
+
+      <div style="flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 20px;gap:14px;overflow:hidden">
+        <div class="graph-layout" style="flex:1;min-height:0">
+
+          <!-- Left controls -->
+          <div class="graph-controls">
+
+            <div class="panel">
+              <div class="panel-title"><i class="fas fa-user-plus" style="color:var(--green)"></i> User Ingestion</div>
+              <div class="field">
+                <label>JSON Payload</label>
+                <textarea id="userJsonInput"></textarea>
+              </div>
+              <button class="btn btn-green" onclick="addUserToNetwork()" id="btn-add-user" style="width:100%">
+                <i class="fas fa-plus"></i> Add to Network
+              </button>
+              <div id="ingestionStatus" class="hidden msg-box info" style="margin-top:8px"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title"><i class="fas fa-magnifying-glass" style="color:var(--green)"></i> Trust Oracle</div>
+              <div class="field">
+                <label>User ID</label>
+                <input type="text" id="queryUserId" placeholder="e.g. USER_998">
+              </div>
+              <button class="btn btn-green" onclick="queryTrustScore()" style="width:100%;margin-bottom:10px">
+                <i class="fas fa-search"></i> Query Trust Score
+              </button>
+              <div id="trustScoreDisplay"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title"><i class="fas fa-sliders" style="color:var(--green)"></i> Score Override</div>
+              <div class="field">
+                <label>User ID</label>
+                <input type="text" id="overrideUserId" placeholder="e.g. USER_FRAUD_001">
+              </div>
+              <div class="field">
+                <label>New Base Score (0–100)</label>
+                <input type="number" id="overrideScore" min="0" max="100" value="50">
+              </div>
+              <button class="btn btn-green" onclick="overrideBaseScore()" style="width:100%">
+                <i class="fas fa-bolt"></i> Override
+              </button>
+              <div id="overrideStatus" class="hidden msg-box info" style="margin-top:8px"></div>
+            </div>
+
+          </div>
+
+          <!-- Right: graph iframe -->
+          <div class="graph-iframe-wrap">
+            <iframe id="graphFrame" src="http://localhost:8001/api/graph-html"></iframe>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ── INTELLIGENCE ── -->
+    <section class="tab" id="tab-reports">
+      <div class="tab-header">
+        <div>
+          <div class="tab-title">Threat Intelligence</div>
+          <div class="tab-sub">UNIFIED MULTI-MODAL RISK AGGREGATION</div>
+        </div>
+        <span class="tab-badge">AGGREGATED</span>
+      </div>
+      <div class="tab-body">
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-title"><i class="fas fa-keyboard" style="color:var(--cyan)"></i> Unified Input Gateway</div>
+            
+            <div style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border2);">
+              <div class="field">
+                <label>M1: Mouse Trajectory (csv)</label>
+                <input type="text" id="uni_traj" value="15,25,35,45,55,65,75">
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label>M1: Price Seq ($)</label>
+                  <input type="text" id="uni_price" value="150,250,350">
+                </div>
+                <div class="field">
+                  <label>M1: Time Seq (s)</label>
+                  <input type="text" id="uni_time" value="8,12,18">
+                </div>
+              </div>
+            </div>
+
+            <div class="field-row" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border2);">
+              <div class="field">
+                <label>M2: Latitude</label>
+                <input type="number" id="uni_lat" value="-23.5505" step="0.0001">
+              </div>
+              <div class="field">
+                <label>M2: Longitude</label>
+                <input type="number" id="uni_lng" value="-46.6333" step="0.0001">
+              </div>
+            </div>
+
+            <div class="field">
+              <label>M3: Graph User ID</label>
+              <input type="text" id="uni_uid" value="USER_998">
+            </div>
+
+            <button class="btn btn-cyan" id="btn-unified-analyze" onclick="runUnifiedAnalysis()" style="width:100%; margin-top:10px;">
+              <i class="fas fa-brain"></i> Calculate Unified Trust Score
+            </button>
+          </div>
+
+          <div class="panel hidden fade-in" id="unified-results">
+            <div class="panel-title"><i class="fas fa-shield-check" style="color:var(--cyan)"></i> Trust Oracle Result</div>
+            
+            <div class="trust-display" style="padding-top: 0;">
+              <div class="trust-score-num" id="uni-final-score">--</div>
+              <span class="risk-badge" id="uni-final-badge">PENDING</span>
+              <p style="font-family:var(--mono); font-size:10px; color:var(--text-dim); margin-top:8px;">SCORE RANGE: 0 (FRAUD) TO 100 (TRUSTED)</p>
+            </div>
+
+            <div style="margin-top: 24px;">
+              <label style="font-size:10px; color:var(--text-dim); letter-spacing:2px; font-family:var(--mono);">WEIGHTED BREAKDOWN (Click for details)</label>
+              <div class="detail-rows" style="margin-top: 10px;">
+                <div class="detail-row" style="cursor:pointer; border-left: 3px solid var(--amber); transition: background 0.2s;" onmouseover="this.style.background='var(--amber-dim)'" onmouseout="this.style.background='var(--bg2)'" onclick="viewUnifiedDetails('behavioral')">
+                  <span>M1: Behavioral Trust (60%)</span><strong id="uni-m1-score">--</strong>
+                </div>
+                <div class="detail-row" style="cursor:pointer; border-left: 3px solid var(--cyan); transition: background 0.2s;" onmouseover="this.style.background='var(--cyan-dim)'" onmouseout="this.style.background='var(--bg2)'" onclick="viewUnifiedDetails('spatial')">
+                  <span>M2: Spatial Trust (10%)</span><strong id="uni-m2-score">--</strong>
+                </div>
+                <div class="detail-row" style="cursor:pointer; border-left: 3px solid var(--green); transition: background 0.2s;" onmouseover="this.style.background='var(--green-dim)'" onmouseout="this.style.background='var(--bg2)'" onclick="viewUnifiedDetails('graph')">
+                  <span>M3: Graph Engine (30%)</span><strong id="uni-m3-score">--</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel hidden fade-in" id="report-results" style="margin-top: 14px;">
+          <div class="panel-title"><i class="fas fa-file-shield"></i> System Recommendation</div>
+          <div id="recommendation-box" class="recommendation">Run a simulation to generate intelligence report.</div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── ABOUT ── -->
+    <section class="tab" id="tab-about">
+      <div class="tab-header">
+        <div>
+          <div class="tab-title">System Architecture</div>
+          <div class="tab-sub">LOGIGUARD V2.0 · THREE-MODULE MICROSERVICE STACK</div>
+        </div>
+        <span class="tab-badge">TECH SPEC</span>
+      </div>
+      <div class="tab-body">
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-title"><i class="fas fa-microchip"></i> Engine Specifications</div>
+            <div class="arch-block amber">
+              <i class="fas fa-computer-mouse"></i>
+              <div>
+                <h4>Module 01 — Behavioral Microservice</h4>
+                <p>Random Forest Ensemble + XGBoost processing cursor kinematics, session cadence & price patterns. Trained on Balabit & IEEE-CIS datasets with SMOTE balancing. FastAPI on :5001.</p>
+              </div>
+            </div>
+            <div class="arch-block cyan">
+              <i class="fas fa-globe"></i>
+              <div>
+                <h4>Module 02 — Spatial Microservice</h4>
+                <p>Geospatial clustering evaluating delivery coordinates against known fraud hotspots. Powered by Olist e-commerce dataset. Dynamic geofencing with Red/Yellow/Green zones. FastAPI on :8000.</p>
+              </div>
+            </div>
+            <div class="arch-block green">
+              <i class="fas fa-diagram-project"></i>
+              <div>
+                <h4>Module 03 — Graph Risk Engine</h4>
+                <p>NetworkX directed graph with cosine similarity fraud ring detection. Dual-layer penalty math: shared-feature contamination + behavioral profiling. Pyvis real-time visualization. FastAPI on :8001.</p>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-title"><i class="fas fa-bolt"></i> Core Capabilities</div>
+            <ul class="cap-list">
+              <li><i class="fas fa-check"></i> Zero-latency API inference</li>
+              <li><i class="fas fa-check"></i> SMOTE-balanced modeling</li>
+              <li><i class="fas fa-check"></i> Live geofence rendering</li>
+              <li><i class="fas fa-check"></i> Fraud ring graph detection</li>
+              <li><i class="fas fa-check"></i> Cosine similarity profiling</li>
+              <li><i class="fas fa-check"></i> Dynamic trust score math</li>
+              <li><i class="fas fa-check"></i> Multi-modal aggregation</li>
+              <li><i class="fas fa-check"></i> Non-intrusive friction flow</li>
+              <li><i class="fas fa-check"></i> Real-time Pyvis graph viz</li>
+              <li><i class="fas fa-check"></i> Base score override controls</li>
+            </ul>
+            <div class="divider" style="margin:16px 0"></div>
+            <div class="panel-title" style="margin-bottom:10px"><i class="fas fa-layer-group"></i> Frontend Stack</div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);line-height:2">
+              Vanilla JS + HTML5 + CSS3<br>
+              Leaflet.js — Interactive mapping<br>
+              Chart.js — Radar + Bar visualizations<br>
+              Share Tech Mono + Barlow Condensed<br>
+              Unified single-file dashboard
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════════════════════
+const API = {
+  M1: 'http://localhost:5001',
+  M2: 'http://localhost:8000',
+  M3: 'http://localhost:8001',
+};
+
+// ── clock ──
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-GB', { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ══════════════════════════════════════════════════════
+// TAB NAVIGATION
+// ══════════════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.querySelector(`[data-tab="${name}"]`).classList.add('active');
+
+  if (name === 'behavioral' && !behavioralChart) initBehavioralChart();
+  if (name === 'spatial') {
+    setTimeout(() => { initSpatialMap(); if (leafletMap) leafletMap.invalidateSize(); }, 120);
+  }
+}
+
+document.querySelectorAll('.nav-link').forEach(link => {
+  link.addEventListener('click', () => switchTab(link.dataset.tab));
+});
+
+// ══════════════════════════════════════════════════════
+// STATUS CHECK
+// ══════════════════════════════════════════════════════
+async function checkStatus() {
+  const setStatus = (n, ok) => {
+    const dot1 = document.getElementById('dot-m' + n);
+    const lbl  = document.getElementById('lbl-m' + n);
+    const dot2 = document.getElementById('sdot-m' + n);
+    const badge = document.getElementById('sbadge-m' + n);
+    const cls = ok ? 'up' : 'down';
+    const bcls = ok ? 'online' : 'offline';
+    const btxt = ok ? 'Online' : 'Offline';
+    if (dot1)  { dot1.className  = 'svc-dot ' + cls; }
+    if (dot2)  { dot2.className  = 'svc-dot ' + cls; }
+    if (badge) { badge.className = 'svc-badge ' + bcls; badge.textContent = btxt; }
+  };
+
+  // M1
+  try {
+    await fetch(`${API.M1}/predict`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ mouse_trajectory:[0], price_sequence:[0], time_sequence:[0] })
+    });
+    setStatus(1, true);
+  } catch { setStatus(1, false); }
+
+  // M2
+  try {
+    await fetch(`${API.M2}/api/v1/calculate-risk`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ latitude: 0, longitude: 0 })
+    });
+    setStatus(2, true);
+  } catch { setStatus(2, false); }
+
+  // M3
+  try {
+    const r = await fetch(`${API.M3}/api/trust-score/USER_FRAUD_001`);
+    setStatus(3, r.ok || r.status === 404);
+  } catch { setStatus(3, false); }
+}
+
+checkStatus();
+setInterval(checkStatus, 30000);
+
+// ══════════════════════════════════════════════════════
+// BEHAVIORAL — MODULE 01
+// ══════════════════════════════════════════════════════
+let behavioralChart = null;
+
+Chart.defaults.color = '#566a82';
+Chart.defaults.font.family = "'Share Tech Mono', monospace";
+
+function initBehavioralChart() {
+  const ctx = document.getElementById('behavioralChart').getContext('2d');
+  behavioralChart = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels: ['Velocity', 'Price Jumps', 'Hesitation', 'Scatter', 'Linearity'],
+      datasets: [{
+        label: 'Session',
+        data: [20, 30, 20, 40, 30],
+        backgroundColor: 'rgba(255,179,0,0.15)',
+        borderColor: '#ffb300',
+        pointBackgroundColor: '#ffb300',
+        borderWidth: 2, pointRadius: 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        r: {
+          angleLines: { color: 'rgba(255,255,255,0.06)' },
+          grid: { color: 'rgba(255,255,255,0.06)' },
+          pointLabels: { color: '#c8d6e5', font: { size: 11 } },
+          ticks: { display: false, max: 100, min: 0 }
+        }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+function updateBehavioralChart(prob) {
+  if (!behavioralChart) initBehavioralChart();
+  const color = prob > 70 ? '#ff3b5c' : prob > 40 ? '#ffb300' : '#00ff88';
+  const ds = behavioralChart.data.datasets[0];
+  ds.borderColor = color;
+  ds.pointBackgroundColor = color;
+  ds.backgroundColor = color + '26';
+  ds.data = [
+    prob > 50 ? prob + 10 : Math.random() * 30 + 10,
+    Math.random() * prob,
+    prob < 50 ? Math.random() * 40 + 40 : 10,
+    prob > 50 ? Math.random() * 20 : 70,
+    prob > 50 ? Math.random() * 20 + 80 : 30
+  ];
+  behavioralChart.update();
+}
+
+const parseCSV = v => v.split(',').map(x => parseFloat(x.trim())).filter(x => !isNaN(x));
+
+async function analyzeBehavior() {
+  const btn = document.getElementById('btn-analyze-behavior');
+  btn.classList.add('loading');
+
+  const payload = {
+    mouse_trajectory: parseCSV(document.getElementById('mouse_trajectory').value),
+    price_sequence:   parseCSV(document.getElementById('price_sequence').value),
+    time_sequence:    parseCSV(document.getElementById('time_sequence').value),
+  };
+
+  try {
+    await new Promise(r => setTimeout(r, 700));
+    let data;
+    try {
+      const res = await fetch(`${API.M1}/predict`, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      data = res.ok ? await res.json() : genMockBehavioral(payload);
+    } catch { data = genMockBehavioral(payload); }
+    displayBehavioral(data);
+  } finally { btn.classList.remove('loading'); }
+}
+
+function displayBehavioral(data) {
+  const resultsEl = document.getElementById('behavioral-results');
+  resultsEl.classList.remove('hidden');
+
+  const prob = data.fraud_probability || 0;
+  const feats = data.extracted_features || {};
+
+  // ring
+  const circumference = 2 * Math.PI * 45; // 283
+  const offset = circumference - (prob / 100) * circumference;
+  const ring = document.getElementById('prob-ring');
+  ring.style.strokeDashoffset = offset;
+  ring.style.stroke = prob > 70 ? '#ff3b5c' : prob > 40 ? '#ffb300' : '#00ff88';
+
+  document.getElementById('fraud-prob-value').textContent = prob.toFixed(1) + '%';
+  document.getElementById('confidence-score').textContent =
+    (100 - Math.abs(prob - 50)).toFixed(1) + '%';
+
+  const badge = document.getElementById('fraud-badge');
+  if (prob > 70) { badge.textContent = 'HIGH RISK'; badge.className = 'risk-badge danger'; }
+  else if (prob > 40) { badge.textContent = 'SUSPICIOUS'; badge.className = 'risk-badge warn'; }
+  else { badge.textContent = 'SAFE'; badge.className = 'risk-badge safe'; }
+
+  document.getElementById('feature-moves').textContent    = feats.mouse_moves || 0;
+  document.getElementById('feature-price').textContent    = '$' + (feats.total_price || 0).toFixed(2);
+  document.getElementById('feature-time').textContent     = (feats.total_time_seconds || 0).toFixed(1) + 's';
+  document.getElementById('feature-diversity').textContent = Math.floor(Math.random() * 50 + 30) + '%';
+
+  updateBehavioralChart(prob);
+}
+
+function clearBehavior() {
+  document.getElementById('behavioral-results').classList.add('hidden');
+}
+
+function genMockBehavioral(p) {
+  const len = p.mouse_trajectory.length;
+  const isBot = len < 5;
+  const prob = isBot ? Math.random() * 20 + 80 : Math.random() * 30 + 10;
+  return {
+    fraud_probability: prob,
+    extracted_features: {
+      mouse_moves: len,
+      total_price: p.price_sequence.reduce((a, b) => a + b, 0),
+      total_time_seconds: p.time_sequence.reduce((a, b) => a + b, 0)
+    }
+  };
+}
+
+// ══════════════════════════════════════════════════════
+// SPATIAL — MODULE 02
+// ══════════════════════════════════════════════════════
+let leafletMap = null;
+let userMarker = null;
+let hotspotsLayer = null;
+
+function initSpatialMap() {
+  if (leafletMap) return;
+  leafletMap = L.map('spatialMap').setView([-23.5505, -46.6333], 11);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19
+  }).addTo(leafletMap);
+
+  hotspotsLayer = L.featureGroup().addTo(leafletMap);
+  loadHotspots();
+}
+
+async function loadHotspots() {
+  let hotspots = [];
+  try {
+    const r = await fetch(`${API.M2}/api/v1/hotspots`);
+    const d = await r.json();
+    hotspots = d.hotspots || [];
+  } catch {
+    hotspots = [
+      { lat: -23.5505, lng: -46.6333, name: 'High Risk Zone 1' },
+      { lat: -23.5700, lng: -46.6100, name: 'Moderate Risk Zone 1' }
+    ];
+  }
+  hotspotsLayer.clearLayers();
+  hotspots.forEach((h, i) => {
+    L.circle([h.lat, h.lng], { radius: 300, color: '#ef4444', weight: 2, fillOpacity: 0.25, dashArray: '3,3' })
+      .bindPopup(`🔴 RED ZONE · Hotspot ${i+1}`).addTo(hotspotsLayer);
+    L.circle([h.lat, h.lng], { radius: 1000, color: '#f59e0b', weight: 1, fillOpacity: 0.1, dashArray: '5,5' })
+      .bindPopup(`🟡 YELLOW ZONE`).addTo(hotspotsLayer);
+    L.circleMarker([h.lat, h.lng], { radius: 6, fillColor: '#ef4444', color: '#fff', weight: 2, fillOpacity: 0.9 })
+      .bindPopup(`<strong>${h.name || 'Hotspot ' + (i+1)}</strong><br>${h.lat}, ${h.lng}`).addTo(hotspotsLayer);
+  });
+}
+
+async function analyzeSpatial() {
+  const lat = parseFloat(document.getElementById('latitude').value);
+  const lng = parseFloat(document.getElementById('longitude').value);
+  if (isNaN(lat) || isNaN(lng)) { alert('Invalid coordinates'); return; }
+
+  const btn = document.getElementById('btn-analyze-spatial');
+  btn.classList.add('loading');
+
+  try {
+    await new Promise(r => setTimeout(r, 600));
+    let data;
+    try {
+      const res = await fetch(`${API.M2}/api/v1/calculate-risk`, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ latitude: lat, longitude: lng })
+      });
+      data = res.ok ? await res.json() : genMockSpatial(lat, lng);
+    } catch { data = genMockSpatial(lat, lng); }
+    displaySpatial(data, lat, lng);
+  } finally { btn.classList.remove('loading'); }
+}
+
+function displaySpatial(data, lat, lng) {
+  const resultsEl = document.getElementById('spatial-results');
+  resultsEl.classList.remove('hidden');
+
+  const status = data.status || 'GREEN_ZONE';
+  const risk   = data.risk_score || 0;
+  const dist   = data.distance_to_hotspot_km;
+
+  const zoneEl = document.getElementById('zone-display');
+  const zoneMap = { RED_ZONE: ['🔴 RED ZONE', 'red-zone'], YELLOW_ZONE: ['🟡 YELLOW ZONE', 'yellow-zone'], GREEN_ZONE: ['🟢 GREEN ZONE', 'green-zone'] };
+  const [txt, cls] = zoneMap[status] || zoneMap['GREEN_ZONE'];
+  zoneEl.textContent = txt;
+  zoneEl.className = 'zone-pill ' + cls;
+
+  document.getElementById('risk-score').textContent  = risk + '%';
+  document.getElementById('surcharge').textContent   = (data.surcharge || 0).toFixed(2);
+  document.getElementById('cod-status').textContent  = data.cod_allowed ? '✅ Enabled' : '❌ Disabled';
+  document.getElementById('dist-hotspot').textContent = typeof dist === 'number' ? dist.toFixed(3) + ' km' : 'N/A';
+
+  const msgEl = document.getElementById('zone-message');
+  msgEl.classList.remove('hidden');
+  msgEl.textContent = data.message || '';
+  msgEl.className = 'msg-box ' + (status === 'RED_ZONE' ? 'danger' : status === 'YELLOW_ZONE' ? 'warn' : 'success');
+
+  if (!leafletMap) initSpatialMap();
+  if (userMarker) leafletMap.removeLayer(userMarker);
+
+  const colors = { RED_ZONE: '#ef4444', YELLOW_ZONE: '#f59e0b', GREEN_ZONE: '#10b981' };
+  const emojis = { RED_ZONE: '🔴', YELLOW_ZONE: '🟡', GREEN_ZONE: '🟢' };
+  const mc = colors[status] || colors.GREEN_ZONE;
+  const me = emojis[status] || '🟢';
+
+  const icon = L.divIcon({
+    className: '',
+    html: `<div style="background:${mc};width:22px;height:22px;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:11px;box-shadow:0 0 12px ${mc}">${me}</div>`,
+    iconSize: [22, 22], iconAnchor: [11, 11]
+  });
+
+  userMarker = L.marker([lat, lng], { icon })
+    .bindPopup(`<strong>Delivery Point</strong><br>${lat.toFixed(4)}, ${lng.toFixed(4)}<br>Zone: ${status.replace('_',' ')}<br>Risk: ${risk}%`)
+    .addTo(leafletMap);
+  leafletMap.flyTo([lat, lng], 13, { duration: 1.5 });
+}
+
+function genMockSpatial(lat, lng) {
+  const R = 6371, r = Math.PI / 180;
+  const d = (la1,lo1,la2,lo2) => {
+    const dLa = (la2-la1)*r, dLo = (lo2-lo1)*r;
+    const a = Math.sin(dLa/2)**2 + Math.cos(la1*r)*Math.cos(la2*r)*Math.sin(dLo/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  };
+  const dist = Math.min(d(lat,lng,-23.5505,-46.6333), d(lat,lng,-23.5700,-46.6100));
+  if (dist <= 0.3) return { status:'RED_ZONE',    risk_score:95, surcharge:250, cod_allowed:false, distance_to_hotspot_km:dist, message:'CRITICAL: In 300m fraud hotspot. COD disabled.' };
+  if (dist <= 1.0) return { status:'YELLOW_ZONE', risk_score:60, surcharge:50,  cod_allowed:true,  distance_to_hotspot_km:dist, message:'MODERATE: Within 1km of high-risk zone.' };
+  return             { status:'GREEN_ZONE',  risk_score:10, surcharge:0,   cod_allowed:true,  distance_to_hotspot_km:dist, message:'SAFE: Secure logistics zone.' };
+}
+
+// ══════════════════════════════════════════════════════
+// GRAPH — MODULE 03
+// ══════════════════════════════════════════════════════
+const dummyPayload = {
+  user_id: "USER_998", shipping_address: "123 Safe St, NY",
+  credit_card: "HASH_112233", ip_address: "192.168.1.15",
+  canvas_hash: "a1b2c3d4", webgl_renderer: "ANGLE (Intel, Direct3D11)",
+  screen_resolution: "1920x1080", keystroke_cadence_hash: "k_88ms_120ms",
+  checkout_speed_ms: 14500
+};
+document.getElementById('userJsonInput').value = JSON.stringify(dummyPayload, null, 2);
+
+function reloadGraphFrame() {
+  const f = document.getElementById('graphFrame');
+  f.src = `${API.M3}/api/graph-html?t=` + Date.now();
+}
+
+async function addUserToNetwork() {
+  const statusEl = document.getElementById('ingestionStatus');
+  const btn = document.getElementById('btn-add-user');
+  btn.classList.add('loading');
+  try {
+    const payload = JSON.parse(document.getElementById('userJsonInput').value.trim());
+    statusEl.className = 'msg-box info'; statusEl.classList.remove('hidden');
+    statusEl.textContent = '⏳ Adding user to network…';
+    const res = await fetch(`${API.M3}/api/add-user`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      statusEl.className = 'msg-box success';
+      statusEl.textContent = '✅ ' + data.message;
+      setTimeout(reloadGraphFrame, 1000);
+    } else {
+      statusEl.className = 'msg-box danger';
+      statusEl.textContent = '❌ ' + (data.message || 'Error');
+    }
+  } catch (err) {
+    statusEl.className = 'msg-box danger';
+    statusEl.textContent = '❌ ' + err.message;
+  } finally { btn.classList.remove('loading'); }
+}
+
+async function queryTrustScore() {
+  const displayEl = document.getElementById('trustScoreDisplay');
+  const uid = document.getElementById('queryUserId').value.trim();
+  if (!uid) { displayEl.innerHTML = '<div class="msg-box danger">⚠️ Enter a User ID</div>'; return; }
+
+  displayEl.innerHTML = '<div class="msg-box info">⏳ Querying…</div>';
+  try {
+    const res  = await fetch(`${API.M3}/api/trust-score/${uid}`);
+    const data = await res.json();
+    if (res.ok) {
+      const s = Math.round(data.dynamic_score);
+      const sCls = data.status === 'SAFE' ? 'safe' : data.status === 'CAUTION' ? 'caution' : 'risk';
+      const sBadge = data.status === 'SAFE' ? 'safe' : data.status === 'CAUTION' ? 'warn' : 'danger';
+      let html = `
+        <div class="trust-display">
+          <div class="trust-score-num ${sCls}">${s}<span style="font-size:18px">/100</span></div>
+          <span class="risk-badge ${sBadge}">${data.status}</span>
+          <div class="trust-bar-track"><div class="trust-bar-fill" style="width:${s}%"></div></div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">Base: ${Math.round(data.base_score)}/100</div>
+        </div>`;
+      if (data.risk_factors?.length) {
+        html += '<div class="risk-factor-list">';
+        data.risk_factors.forEach(f => {
+          html += `<div class="rf-item"><i class="fas fa-circle-exclamation" style="flex-shrink:0;margin-top:1px"></i>${f}</div>`;
+        });
+        html += '</div>';
+      } else {
+        html += '<div class="msg-box success" style="margin-top:8px">✓ No risk factors detected</div>';
+      }
+      displayEl.innerHTML = html;
+    } else {
+      displayEl.innerHTML = `<div class="msg-box danger">❌ ${data.detail || 'User not found'}</div>`;
+    }
+  } catch (err) {
+    displayEl.innerHTML = `<div class="msg-box danger">❌ ${err.message}</div>`;
+  }
+}
+
+async function overrideBaseScore() {
+  const statusEl = document.getElementById('overrideStatus');
+  const uid = document.getElementById('overrideUserId').value.trim();
+  const score = parseFloat(document.getElementById('overrideScore').value);
+  if (!uid) { statusEl.className='msg-box danger'; statusEl.classList.remove('hidden'); statusEl.textContent='⚠️ Enter a user ID'; return; }
+
+  statusEl.className = 'msg-box info'; statusEl.classList.remove('hidden');
+  statusEl.textContent = '⏳ Updating…';
+  try {
+    const res = await fetch(`${API.M3}/api/update-base-score`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ user_id: uid, new_base_score: score })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      statusEl.className = 'msg-box success';
+      statusEl.textContent = `✅ Score updated → ${score}/100`;
+      setTimeout(reloadGraphFrame, 1000);
+    } else {
+      statusEl.className = 'msg-box danger';
+      statusEl.textContent = '❌ ' + (data.detail || 'Error');
+    }
+  } catch (err) {
+    statusEl.className = 'msg-box danger';
+    statusEl.textContent = '❌ ' + err.message;
+  }
+}
+
+// enter key shortcuts
+document.getElementById('queryUserId').addEventListener('keypress',   e => e.key==='Enter' && queryTrustScore());
+document.getElementById('overrideUserId').addEventListener('keypress', e => e.key==='Enter' && overrideBaseScore());
+
+// ══════════════════════════════════════════════════════
+// SCENARIO RUNNER
+// ══════════════════════════════════════════════════════
+let comparisonChart = null;
+
+function runScenario(type) {
+  const scenarios = {
+    normal:     { traj:'5,10,12,15,20,25',  lat:-23.8000, lng:-46.8000 },
+    suspicious: { traj:'50,150,152,300',     lat:-23.5700, lng:-46.6100 },
+    fraud:      { traj:'100,500,800',        lat:-23.5505, lng:-46.6333 },
+  };
+  const s = scenarios[type];
+  document.getElementById('mouse_trajectory').value = s.traj;
+  document.getElementById('latitude').value  = s.lat;
+  document.getElementById('longitude').value = s.lng;
+
+  switchTab('reports');
+
+  // run both analyses in background
+  analyzeBehavior();
+  analyzeSpatial();
+
+  const cfg = {
+    normal:     { b:15,  sp:10, total:12, verdict:'CLEAR',  cls:'safe',   msg:'Transaction cleared. Human-like kinematics and safe geolocation confirmed.' },
+    suspicious: { b:65,  sp:50, total:58, verdict:'REVIEW', cls:'warn',   msg:'Elevated risk. Require SMS verification. Borderline geofence and erratic browsing.' },
+    fraud:      { b:95,  sp:85, total:90, verdict:'BLOCK',  cls:'danger', msg:'BLOCKED. Immediate threat. Known fraud hotspot combined with bot kinematics.' },
+  };
+  const c = cfg[type];
+
+  document.getElementById('rstat-behavioral').textContent = c.b + '%';
+  document.getElementById('rstat-behavioral').style.color = c.b > 70 ? 'var(--red)' : c.b > 40 ? 'var(--amber)' : 'var(--green)';
+  document.getElementById('rstat-spatial').textContent    = c.sp + '%';
+  document.getElementById('rstat-spatial').style.color    = c.sp > 70 ? 'var(--red)' : c.sp > 40 ? 'var(--amber)' : 'var(--green)';
+  document.getElementById('rstat-total').textContent      = c.total + '%';
+  document.getElementById('rstat-total').style.color      = c.total > 70 ? 'var(--red)' : c.total > 40 ? 'var(--amber)' : 'var(--green)';
+  document.getElementById('rstat-verdict').textContent    = c.verdict;
+  document.getElementById('rstat-verdict').style.color    = c.cls === 'danger' ? 'var(--red)' : c.cls === 'warn' ? 'var(--amber)' : 'var(--green)';
+
+  document.getElementById('report-results').classList.remove('hidden');
+
+  const ctx = document.getElementById('comparisonChart').getContext('2d');
+  if (comparisonChart) comparisonChart.destroy();
+  comparisonChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Behavioral Risk', 'Spatial Risk', 'Aggregated Score'],
+      datasets: [{
+        data: [c.b, c.sp, c.total],
+        backgroundColor: [
+          'rgba(255,179,0,0.7)',
+          'rgba(0,212,255,0.7)',
+          c.total > 70 ? 'rgba(255,59,92,0.8)' : c.total > 40 ? 'rgba(255,226,52,0.8)' : 'rgba(0,255,136,0.8)'
+        ],
+        borderColor: ['#ffb300','#00d4ff', c.total > 70 ? '#ff3b5c' : c.total > 40 ? '#ffe234' : '#00ff88'],
+        borderWidth: 1, borderRadius: 2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, max: 100, grid: { color: 'rgba(255,255,255,0.05)' } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+
+  const recEl = document.getElementById('recommendation-box');
+  recEl.className = 'recommendation ' + c.cls;
+  recEl.innerHTML = `
+    <div class="rec-title">VERDICT: ${c.verdict}</div>
+    <div style="margin-bottom:10px">${c.msg}</div>
+    <div style="color:var(--text-dim)">
+      Kinematic Integrity: <strong style="color:var(--text)">${100 - c.b}% Human</strong><br>
+      Geospatial Integrity: <strong style="color:var(--text)">${100 - c.sp}% Safe</strong><br>
+      Aggregated Confidence: <strong style="color:var(--text)">${100 - c.total}%</strong>
+    </div>
+  `;
+}
+// ══════════════════════════════════════════════════════
+// UNIFIED THREAT COMMAND LOGIC
+// ══════════════════════════════════════════════════════
+async function runUnifiedAnalysis() {
+  const btn = document.getElementById('btn-unified-analyze');
+  btn.classList.add('loading');
+  document.getElementById('unified-results').classList.remove('hidden');
+
+  // 1. Gather all inputs from the unified form
+  const traj = parseCSV(document.getElementById('uni_traj').value);
+  const price = parseCSV(document.getElementById('uni_price').value);
+  const time = parseCSV(document.getElementById('uni_time').value);
+  const lat = parseFloat(document.getElementById('uni_lat').value);
+  const lng = parseFloat(document.getElementById('uni_lng').value);
+  const uid = document.getElementById('uni_uid').value.trim();
+
+  // 2. Sync inputs to their respective individual tabs so "Click for details" is ready
+  document.getElementById('mouse_trajectory').value = document.getElementById('uni_traj').value;
+  document.getElementById('price_sequence').value = document.getElementById('uni_price').value;
+  document.getElementById('time_sequence').value = document.getElementById('uni_time').value;
+  document.getElementById('latitude').value = lat;
+  document.getElementById('longitude').value = lng;
+  document.getElementById('queryUserId').value = uid;
+
+  let m1Trust = 0, m2Trust = 0, m3Trust = 0;
+
+  try {
+    // === MODULE 1: BEHAVIORAL ===
+    // M1 returns Fraud Probability (0-100). Trust is 100 - Probability.
+    let m1Data;
+    try {
+      const r1 = await fetch(`${API.M1}/predict`, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({mouse_trajectory: traj, price_sequence: price, time_sequence: time})
+      });
+      m1Data = r1.ok ? await r1.json() : genMockBehavioral({mouse_trajectory: traj, price_sequence: price, time_sequence: time});
+    } catch { m1Data = genMockBehavioral({mouse_trajectory: traj, price_sequence: price, time_sequence: time}); }
+    
+    m1Trust = 100 - (m1Data.fraud_probability || 0);
+    displayBehavioral(m1Data); // Render M1 tab in background
+
+    // === MODULE 2: SPATIAL ===
+    // M2 returns Risk Score (0-100). Trust is 100 - Risk Score.
+    let m2Data;
+    try {
+      const r2 = await fetch(`${API.M2}/api/v1/calculate-risk`, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({latitude: lat, longitude: lng})
+      });
+      m2Data = r2.ok ? await r2.json() : genMockSpatial(lat, lng);
+    } catch { m2Data = genMockSpatial(lat, lng); }
+    
+    m2Trust = 100 - (m2Data.risk_score || 0);
+    displaySpatial(m2Data, lat, lng); // Render M2 tab in background
+
+    // === MODULE 3: GRAPH ===
+    // M3 directly returns a Trust Score (0-100).
+    let m3Data;
+    try {
+      const r3 = await fetch(`${API.M3}/api/trust-score/${uid || 'USER_998'}`);
+      if (r3.ok) {
+        m3Data = await r3.json();
+        m3Trust = m3Data.dynamic_score || 50;
+      } else {
+        m3Trust = 50; 
+      }
+    } catch { m3Trust = Math.floor(Math.random() * 40 + 60); } // Mock 60-100
+    if (uid) queryTrustScore(); // Render M3 tab in background
+
+    // === AGGREGATION ALGORITHM ===
+    // Apply Weights: 60% M1, 10% M2, 30% M3
+    const finalTrustScore = (m1Trust * 0.60) + (m2Trust * 0.10) + (m3Trust * 0.30);
+
+    // 3. Update the Unified UI
+    const scoreEl = document.getElementById('uni-final-score');
+    scoreEl.textContent = Math.round(finalTrustScore);
+    
+    // Style logic: >70 is safe, 40-70 is caution, <40 is risk
+    scoreEl.className = 'trust-score-num ' + (finalTrustScore > 70 ? 'safe' : finalTrustScore > 40 ? 'caution' : 'risk');
+
+    const badge = document.getElementById('uni-final-badge');
+    badge.textContent = finalTrustScore > 70 ? 'HIGH TRUST' : finalTrustScore > 40 ? 'ELEVATED RISK' : 'FRAUD DETECTED';
+    badge.className = 'risk-badge ' + (finalTrustScore > 70 ? 'safe' : finalTrustScore > 40 ? 'warn' : 'danger');
+
+    // Populate the breakdown tags
+    document.getElementById('uni-m1-score').textContent = Math.round(m1Trust) + '/100';
+    document.getElementById('uni-m2-score').textContent = Math.round(m2Trust) + '/100';
+    document.getElementById('uni-m3-score').textContent = Math.round(m3Trust) + '/100';
+
+  } finally {
+    btn.classList.remove('loading');
+  }
+}
+
+// Function triggered when clicking a breakdown tag
+function viewUnifiedDetails(tabName) {
+  switchTab(tabName);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# Ignore Datasets
+*.csv
+
+# Ignore AI Models
+*.pkl
+
+# Ignore compiled Python files
+__pycache__/
+
+# Ignore OS metadata
+.DS_Store

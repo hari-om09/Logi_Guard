@@ -1,0 +1,70 @@
+.
+├── Presentation
+│   ├── ARCHITECTURE_VISUAL.md
+│   ├── PRESENTATION_CHECKLIST.md
+│   ├── PROFESSOR_GUIDE.md
+│   └── README.md
+├── fingerprint_capture
+│   └── script.js
+├── folder-structure.txt
+├── frontend
+│   ├── README.md
+│   ├── index.html
+│   ├── script.js
+│   └── styles.css
+├── module_01
+│   ├── data
+│   │   ├── processed
+│   │   │   ├── ieee_sequences.pkl
+│   │   │   ├── logiguard_rf_model.pkl
+│   │   │   ├── logiguard_xgb_model.pkl
+│   │   │   └── mouse_sequences.pkl
+│   │   └── raw
+│   │       ├── balabit_mouse_dynamics.csv
+│   │       ├── public_labels.csv
+│   ├── notebooks
+│   │   ├── 01_mouse_preprocessing.ipynb
+│   │   ├── 02_ieee_preprocessing.ipynb
+│   │   └── 03_dataset_synthesis.ipynb
+│   ├── requirements.txt
+│   └── src
+│       ├── __pycache__
+│       │   ├── dataset.cpython-313.pyc
+│       │   └── model.cpython-313.pyc
+│       ├── app.py
+│       ├── compare.py
+│       ├── dataset.py
+│       └── train_rf_xg.py
+├── module_02
+│   ├── data
+│   │   ├── processed
+│   │   │   └── sp_spatial_data.csv
+│   │   └── raw
+│   │       ├── olist_customers_dataset.csv
+│   │       ├── olist_geolocation_dataset.csv
+│   │       └── olist_orders_dataset.csv
+│   ├── models
+│   │   └── spatial_hotspots.pkl
+│   ├── src
+│   │   ├── app.py
+│   │   ├── prep_data.py
+│   │   └── train_spatial.py
+│   └── test_module2.html
+├── module_03
+│   ├── graph_data.json
+│   ├── lib
+│   │   ├── bindings
+│   │   │   └── utils.js
+│   │   ├── tom-select
+│   │   │   ├── tom-select.complete.min.js
+│   │   │   └── tom-select.css
+│   │   └── vis-9.1.2
+│   │       ├── vis-network.css
+│   │       └── vis-network.min.js
+│   ├── main.py
+│   └── static
+│       └── index.html
+├── project-structure.txt
+├── project.readme
+├── start.bat
+└── start.sh
